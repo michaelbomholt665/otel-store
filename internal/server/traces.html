@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Traces</title>
+<h1>Traces</h1>
+<form method="get">
+  <label>Service <input name="service" value="{{.Filters.Get "service"}}"></label>
+  <label>From (UTC) <input name="from" placeholder="One hour before To" value="{{.Filters.Get "from"}}"></label>
+  <label>To (UTC) <input name="to" placeholder="Now" value="{{.Filters.Get "to"}}"></label>
+  <label>Error <select name="error">
+    <option value="">All</option>
+    <option value="true" {{if eq (.Filters.Get "error") "true"}}selected{{end}}>Yes</option>
+    <option value="false" {{if eq (.Filters.Get "error") "false"}}selected{{end}}>No</option>
+  </select></label>
+  <button>Filter</button>
+</form>
+<table>
+<thead><tr><th>Start (UTC)</th><th>Services</th><th>Spans</th><th>Error</th><th>Trace ID</th></tr></thead>
+<tbody>
+{{range .Traces}}
+<tr><td>{{utc .StartNS}}</td><td>{{join .Services ", "}}</td><td>{{.SpanCount}}</td><td>{{.Error}}</td>
+<td><a href="/traces/{{.TraceID}}">{{.TraceID}}</a></td></tr>
+{{else}}<tr><td colspan="5">No matching traces</td></tr>{{end}}
+</tbody>
+</table>
+{{if .Next}}<a href="{{printf "?%s" .Next}}">Next</a>{{end}}
+</html>

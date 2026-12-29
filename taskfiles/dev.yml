@@ -1,0 +1,20 @@
+version: "3"
+
+silent: true
+
+tasks:
+  init:
+    desc: Install the pinned development tools with mise
+    cmds:
+      - mise install
+
+  link:
+    desc: Build and link the development binary into ~/.local/bin
+    cmds:
+      - task: :build:dev
+      - mkdir -p "$HOME/.local/bin"
+      - |
+        link="$HOME/.local/bin/ots"
+        if [ "$(readlink "$link")" != "$PWD/bin/ots" ]; then
+          ln -sT "$PWD/bin/ots" "$link"
+        fi

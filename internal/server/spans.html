@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Trace {{.ID}}</title>
+<a href="/">Traces</a>
+<h1>Trace {{.ID}}</h1>
+{{range .Spans}}
+<section>
+<h2>{{.Service}} / {{.Name}}</h2>
+<p>Start (UTC): {{utc .StartNS}} · Duration: {{.Duration}} · Status: {{.StatusName}}</p>
+<p>Span: {{.SpanID}} · Parent: {{or .ParentID "--"}}</p>
+<details><summary>OTLP attributes</summary><pre>{{.Attributes}}</pre></details>
+</section>
+{{end}}
+{{if .Next}}<a href="{{printf "?%s" .Next}}">Next</a>{{end}}
+</html>

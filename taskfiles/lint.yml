@@ -1,0 +1,33 @@
+version: "3"
+
+silent: true
+
+tasks:
+  default:
+    desc: Run all Go linters
+    cmds:
+      - task: golangci
+      - task: staticcheck
+      - task: align
+
+  golangci:
+    desc: Run golangci-lint
+    cmds:
+      - golangci-lint run --show-stats=false
+
+  staticcheck:
+    desc: Run staticcheck with all its default checks
+    cmds:
+      - staticcheck ./...
+
+  align:
+    desc: Find structs that use less memory with another field order
+    cmds:
+      - betteralign ./...
+
+  align-fix:
+    desc: Reorder the fields that lint:align reports
+    cmds:
+      # It exits 3 after a fix, so the check afterwards decides the result.
+      - betteralign -apply ./... >/dev/null 2>&1 || true
+      - task: align

@@ -1,0 +1,9 @@
+version: "2"
+sql:
+  - engine: duckdb
+    schema: internal/database/migrations
+    queries: internal/database/queries
+    gen:
+      go:
+        package: dbgen
+        out: internal/database/dbgen

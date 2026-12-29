@@ -1,0 +1,7 @@
+interface:
+  display_name: "Lakehouse Debug"
+  short_description: "Diagnose Lakehouse using local telemetry"
+  default_prompt: "Use $lakehouse-debug to investigate this Lakehouse issue through local telemetry."
+
+policy:
+  allow_implicit_invocation: true

@@ -1,0 +1,33 @@
+version: "3"
+
+silent: true
+
+vars:
+  MAX_LINE: 120
+
+tasks:
+  default:
+    desc: Fix imports, split long lines and format Go code
+    cmds:
+      - goimports -w .
+      - golines -m {{.MAX_LINE}} --base-formatter=gofumpt -w .
+      - gofumpt -w .
+
+  file:
+    desc: "Format one Go file: task fmt:file -- <file>"
+    cmds:
+      - goimports -w {{.CLI_ARGS}}
+      - golines -m {{.MAX_LINE}} --base-formatter=gofumpt -w {{.CLI_ARGS}}
+      - gofumpt -w {{.CLI_ARGS}}
+
+  check:
+    desc: List Go files that are not formatted
+    cmds:
+      - |
+        files=$(goimports -l . &&
+          golines -m {{.MAX_LINE}} --base-formatter=gofumpt -l . &&
+          gofumpt -l .) || exit 1
+        if [ -n "$files" ]; then
+          printf '%s\n' "$files"
+          exit 1
+        fi

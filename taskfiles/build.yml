@@ -1,0 +1,24 @@
+version: "3"
+
+silent: true
+
+tasks:
+  default:
+    desc: Build the production binary
+    cmds:
+      - go build -o bin/release/ots .
+
+  dev:
+    desc: Build ots with repository-local settings
+    cmds:
+      - go build -ldflags "-X 'otel-store/internal/config.developmentDir=$PWD/.otel'" -o bin/ots .
+
+  verify:
+    desc: Verify checksums of downloaded modules
+    cmds:
+      - go mod verify
+
+  release:
+    desc: Build the otel-store release binary
+    cmds:
+      - go build -o bin/release/otel-store .

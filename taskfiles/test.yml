@@ -1,0 +1,15 @@
+version: "3"
+
+silent: true
+
+tasks:
+  default:
+    desc: Run the full test suite with the race detector, without cached results
+    cmds:
+      - gotestsum --format none --hide-summary=skipped -- -race -count=1 ./...
+
+  changed:
+    desc: Test only the packages affected by a change
+    cmds:
+      # Go reuses the cached result of every package whose code and dependencies are unchanged.
+      - gotestsum --format none --hide-summary=skipped -- ./...

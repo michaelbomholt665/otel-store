@@ -1,0 +1,47 @@
+version: "3"
+
+silent: true
+
+includes:
+  build: taskfiles/build.yml
+  dev: taskfiles/dev.yml
+  docs: taskfiles/docs.yml
+  fmt: taskfiles/fmt.yml
+  lint: taskfiles/lint.yml
+  security: taskfiles/security.yml
+  rules: taskfiles/rules.yml
+  sql: taskfiles/sql.yml
+  test: taskfiles/test.yml
+
+tasks:
+  default:
+    desc: List all tasks
+    cmds:
+      - task --list
+
+  quick:
+    desc: Format, generate, lint, and test the project
+    cmds:
+      - task: fmt
+      - task: sql:fmt
+      - task: sql:gen
+      - task: rules
+      - task: lint
+      - task: sql:lint
+      - task: test:changed
+
+  check:
+    desc: Check formatting, lint, test, and build
+    cmds:
+      - task: fmt:check
+      - task: rules
+      - task: lint
+      - task: sql:lint
+      - task: test
+      - task: build
+      - task: build:verify
+
+  clean:
+    desc: Delete the saved state of task check, so that it runs again
+    cmds:
+      - rm -r -f .task

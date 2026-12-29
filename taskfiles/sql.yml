@@ -1,0 +1,35 @@
+version: "3"
+
+silent: true
+
+vars:
+  DATABASE: internal/database
+
+tasks:
+  fmt:
+    desc: Format DuckDB migrations and queries
+    cmds:
+      - |
+        if [ -n "$(find {{.DATABASE}}/migrations {{.DATABASE}}/queries -name '*.sql' -print -quit)" ]; then
+          sqlfluff format {{.DATABASE}}/migrations {{.DATABASE}}/queries
+        fi
+
+  gen:
+    desc: Generate Go code from DuckDB queries
+    cmds:
+      - |
+        if [ -n "$(find {{.DATABASE}}/queries -name '*.sql' -print -quit)" ]; then
+          sqlc generate
+        fi
+
+  lint:
+    desc: Lint DuckDB SQL and check generated Go code
+    cmds:
+      - |
+        if [ -n "$(find {{.DATABASE}}/migrations {{.DATABASE}}/queries -name '*.sql' -print -quit)" ]; then
+          sqlfluff lint {{.DATABASE}}/migrations {{.DATABASE}}/queries
+        fi
+      - |
+        if [ -n "$(find {{.DATABASE}}/queries -name '*.sql' -print -quit)" ]; then
+          sqlc diff
+        fi

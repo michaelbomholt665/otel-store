@@ -1,0 +1,30 @@
+version: "3"
+
+silent: true
+
+tasks:
+  default:
+    desc: Run all security scans. Needs internet access
+    cmds:
+      - task: code
+      - task: deps
+
+  code:
+    desc: Scan the source code with gosec and opengrep
+    cmds:
+      - gosec -quiet ./...
+      - opengrep scan --config p/golang --error --quiet .
+
+  deps:
+    desc: Check dependencies for known vulnerabilities with govulncheck and osv-scanner
+    cmds:
+      - govulncheck ./...
+      - osv-scanner scan source --lockfile go.mod
+
+  deps-changed:
+    desc: Run security:deps only when go.mod or go.sum changed since the last pass
+    sources:
+      - go.mod
+      - go.sum
+    cmds:
+      - task: deps

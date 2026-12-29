@@ -1,0 +1,37 @@
+version: "2"
+
+linters:
+  enable:
+    - bodyclose
+    - errorlint
+    - gocritic
+    - nakedret
+    - nilerr
+    - nilnesserr
+    - noctx
+    - rowserrcheck
+    - sqlclosecheck
+    - wrapcheck
+  settings:
+    errcheck:
+      # Also report errors assigned to _ and type assertions without ok.
+      check-blank: true
+      check-type-assertions: true
+    gocritic:
+      disable-all: true
+      enabled-checks:
+        - deferInLoop
+    nakedret:
+      max-func-lines: 0
+    staticcheck:
+      # The default checks plus ST1003, which wants HTTPServer and userID, not HttpServer and userId.
+      checks: ["all", "-ST1000", "-ST1016", "-ST1020", "-ST1021", "-ST1022"]
+  exclusions:
+    rules:
+      # Errors only need wrapping in the program itself.
+      - path: ^(scripts|tools|internal/tests)/
+        linters: [wrapcheck]
+
+issues:
+  # Without this only one problem per line is shown.
+  uniq-by-line: false

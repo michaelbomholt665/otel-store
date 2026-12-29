@@ -1,0 +1,14 @@
+version: "3"
+
+silent: true
+
+tasks:
+  default:
+    desc: List project documentation
+    cmds:
+      - find docs -name '*.md' -print
+
+  go:
+    desc: "Show Go package documentation: task docs:go -- ./internal/database"
+    cmds:
+      - go doc {{.CLI_ARGS}}

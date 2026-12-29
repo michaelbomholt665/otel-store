@@ -1,0 +1,9 @@
+/bin/
+/.otel/
+*.duckdb
+*.duckdb.*
+.env
+.env.*
+/.pi/tasks/
+/.pi/delegate/
+/.superpowers/
