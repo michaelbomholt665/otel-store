@@ -1,3 +1,5 @@
+# taskfiles/fmt.yml
+# Format Go source files and check their formatting.
 version: "3"
 
 silent: true
@@ -9,9 +11,9 @@ tasks:
   default:
     desc: Fix imports, split long lines and format Go code
     cmds:
-      - goimports -w .
-      - golines -m {{.MAX_LINE}} --base-formatter=gofumpt -w .
-      - gofumpt -w .
+      - goimports -w main.go internal
+      - golines -m {{.MAX_LINE}} --base-formatter=gofumpt -w main.go internal
+      - gofumpt -w main.go internal
 
   file:
     desc: "Format one Go file: task fmt:file -- <file>"
@@ -25,6 +27,6 @@ tasks:
     cmds:
       # The three formatters often report the same file, so list each file once.
       - |
-        sh scripts/quiet.sh list sh -c 'files=$(goimports -l . &&
-          golines -m {{.MAX_LINE}} --base-formatter=gofumpt -l . &&
-          gofumpt -l .) && printf "%s\n" "$files" | sort -u'
+        sh scripts/quiet.sh list sh -c 'files=$(goimports -l main.go internal &&
+          golines -m {{.MAX_LINE}} --base-formatter=gofumpt -l main.go internal &&
+          gofumpt -l main.go internal) && printf "%s\n" "$files" | sort -u'

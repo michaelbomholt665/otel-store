@@ -1,3 +1,6 @@
+// internal/cli/diagnostics.go
+// Define and render diagnostic commands.
+
 package cli
 
 import (
@@ -9,10 +12,11 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/spf13/cobra"
-	"go.opentelemetry.io/otel/trace"
 	"otel-store/internal/database"
 	"otel-store/internal/server"
+
+	"github.com/spf13/cobra"
+	"go.opentelemetry.io/otel/trace"
 )
 
 func addDiagnostics(root *cobra.Command, format *string) {
@@ -70,15 +74,20 @@ func diagnosticCommand(kind string, format *string) *cobra.Command {
 		if unassigned {
 			q.Set("unassigned", "true")
 		}
-		req, err := http.NewRequestWithContext(cmd.Context(), http.MethodGet, base+"/api/diagnostics/"+path+"?"+q.Encode(), nil)
+		req, err := http.NewRequestWithContext(
+			cmd.Context(),
+			http.MethodGet,
+			base+"/api/diagnostics/"+path+"?"+q.Encode(),
+			nil,
+		)
 		if err != nil {
-			return err
+			return fmt.Errorf("create diagnostic request: %w", err)
 		}
 		resp, err := queryClient().Do(req)
 		if err != nil {
-			return err
+			return fmt.Errorf("send diagnostic request: %w", err)
 		}
-		defer resp.Body.Close()
+		defer resp.Body.Close() //nolint:errcheck // The read result determines success.
 		if resp.StatusCode != http.StatusOK {
 			return fmt.Errorf("diagnostic read: HTTP %d", resp.StatusCode)
 		}
@@ -88,7 +97,12 @@ func diagnosticCommand(kind string, format *string) *cobra.Command {
 			return fmt.Errorf("decode diagnostic page: %w", err)
 		}
 		m := page.Complete
-		if dec.Decode(new(any)) != io.EOF || page.Rows == nil || m.Type != "complete" || m.Kind != kind || m.Returned != len(page.Rows) || m.Limit < 1 || m.Limit > 100 || m.Returned > m.Limit || m.Truncated != (m.Next != nil) {
+		if dec.Decode(new(any)) != io.EOF || page.Rows == nil || m.Type != "complete" || m.Kind != kind ||
+			m.Returned != len(page.Rows) ||
+			m.Limit < 1 ||
+			m.Limit > 100 ||
+			m.Returned > m.Limit ||
+			m.Truncated != (m.Next != nil) {
 			return errors.New("invalid diagnostic page")
 		}
 		if m.Service != q.Get("service") || m.TraceID != traceID ||
@@ -106,7 +120,7 @@ func printDiagnostics(out io.Writer, format string, p server.Diagnostics) error 
 	for _, data := range p.Rows {
 		var r database.EvidenceRow
 		if err := json.Unmarshal(data, &r); err != nil {
-			return err
+			return fmt.Errorf("decode diagnostic row: %w", err)
 		}
 		m := p.Complete
 		if m.Kind != "traces" && m.Project != nil && r.Project != *m.Project ||
@@ -131,12 +145,30 @@ func printDiagnostics(out io.Writer, format string, p server.Diagnostics) error 
 			if _, err := trace.TraceIDFromHex(r.TraceID); err != nil || r.SpanCount < 1 {
 				return errors.New("invalid trace row")
 			}
-			fmt.Fprintf(&text, "%s  %s  spans=%d error=%t partial=%t\n", server.UTCStart(r.StartNS), r.TraceID, r.SpanCount, r.Error, r.Partial)
+			fmt.Fprintf(
+				&text,
+				"%s  %s  spans=%d error=%t partial=%t\n",
+				server.UTCStart(r.StartNS),
+				r.TraceID,
+				r.SpanCount,
+				r.Error,
+				r.Partial,
+			)
 		case "spans":
 			if _, err := trace.SpanIDFromHex(r.SpanID); err != nil || r.TraceID != p.Complete.TraceID {
 				return errors.New("invalid span row")
 			}
-			fmt.Fprintf(&text, "%s  %s  %s  %q  %q  status=%q partial=%t\n", server.UTCStart(r.StartNS), r.SpanID, project, r.Service, r.Name, r.Status, r.Partial)
+			fmt.Fprintf(
+				&text,
+				"%s  %s  %s  %q  %q  status=%q partial=%t\n",
+				server.UTCStart(r.StartNS),
+				r.SpanID,
+				project,
+				r.Service,
+				r.Name,
+				r.Status,
+				r.Partial,
+			)
 		}
 	}
 	switch format {
@@ -157,6 +189,9 @@ func printDiagnostics(out io.Writer, format string, p server.Diagnostics) error 
 			fmt.Fprintln(&text, "Next:", *p.Complete.Next)
 		}
 		_, err := io.WriteString(out, text.String())
-		return err
+		if err != nil {
+			return fmt.Errorf("write diagnostic output: %w", err)
+		}
+		return nil
 	}
 }

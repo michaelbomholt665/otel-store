@@ -1,3 +1,6 @@
+// internal/database/query.go
+// Query trace summaries and span details.
+
 package database
 
 import (
@@ -5,6 +8,7 @@ import (
 	"database/sql"
 	_ "embed"
 	"errors"
+	"fmt"
 
 	"github.com/duckdb/duckdb-go/v2"
 	trace "go.opentelemetry.io/proto/otlp/trace/v1"
@@ -16,24 +20,27 @@ var tracesSQL string
 //go:embed queries/spans.sql
 var spansSQL string
 
+//go:embed queries/trace_exists.sql
+var traceExistsSQL string
+
 // Page starts after the given pair, or at the beginning when AfterID is empty.
 type Page struct {
+	AfterID string
 	Limit   int
 	AfterNS uint64
-	AfterID string
 }
 
 type Filter struct {
+	Error   *bool
+	Service string
 	Page
-	Service      string
 	FromNS, ToNS uint64
-	Error        *bool
 }
 
 type Summary struct {
 	TraceID   string   `json:"trace_id"`
-	StartNS   uint64   `json:"start_ns"`
 	Services  []string `json:"services"`
+	StartNS   uint64   `json:"start_ns"`
 	SpanCount int64    `json:"span_count"`
 	Error     bool     `json:"error"`
 }
@@ -44,10 +51,10 @@ type Detail struct {
 	ParentID   string `json:"parent_id"`
 	Service    string `json:"service"`
 	Name       string `json:"name"`
-	StartNS    uint64 `json:"start_ns"`
-	DurationNS uint64 `json:"duration_ns"`
 	Status     string `json:"status"`
 	Payload    []byte `json:"-"`
+	StartNS    uint64 `json:"start_ns"`
+	DurationNS uint64 `json:"duration_ns"`
 }
 
 var errLimit = errors.New("page limit must be between 1 and 100")
@@ -59,27 +66,33 @@ func Traces(ctx context.Context, db *sql.DB, f Filter) ([]Summary, error) {
 	}
 	rows, err := db.QueryContext(ctx, tracesSQL, f.FromNS, f.ToNS, f.Service, f.Error, f.AfterID, f.AfterNS, f.Limit+1)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("query trace summaries: %w", err)
 	}
-	defer rows.Close()
+	defer rows.Close() //nolint:errcheck // Iteration checks rows.Err.
 	var result []Summary
 	for rows.Next() {
 		var s Summary
 		var services duckdb.Composite[[]string]
 		if err := rows.Scan(&s.TraceID, &s.StartNS, &services, &s.SpanCount, &s.Error); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("scan trace summary: %w", err)
 		}
 		s.Services = services.Get()
 		result = append(result, s)
 	}
-	return result, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate trace summaries: %w", err)
+	}
+	return result, nil
 }
 
 // HasTrace distinguishes an exhausted span page from an unknown trace.
 func HasTrace(ctx context.Context, db *sql.DB, id string) (bool, error) {
 	var found bool
-	err := db.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM spans WHERE trace_id = ?)", id).Scan(&found)
-	return found, err
+	err := db.QueryRowContext(ctx, traceExistsSQL, id).Scan(&found)
+	if err != nil {
+		return false, fmt.Errorf("check trace exists: %w", err)
+	}
+	return found, nil
 }
 
 // Spans returns spans in start order, including one lookahead row.
@@ -89,19 +102,22 @@ func Spans(ctx context.Context, db *sql.DB, id string, p Page) ([]Detail, error)
 	}
 	rows, err := db.QueryContext(ctx, spansSQL, id, p.AfterID, p.AfterNS, p.Limit+1)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("query spans: %w", err)
 	}
-	defer rows.Close()
+	defer rows.Close() //nolint:errcheck // Iteration checks rows.Err.
 	var result []Detail
 	for rows.Next() {
 		var d Detail
 		var status trace.Status_StatusCode
 		if err := rows.Scan(&d.TraceID, &d.SpanID, &d.ParentID, &d.Service, &d.Name,
 			&d.StartNS, &d.DurationNS, &status, &d.Payload); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("scan span: %w", err)
 		}
 		d.Status = status.String()
 		result = append(result, d)
 	}
-	return result, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate spans: %w", err)
+	}
+	return result, nil
 }

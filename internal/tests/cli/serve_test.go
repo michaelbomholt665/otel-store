@@ -35,28 +35,36 @@ func TestServeFlags(t *testing.T) {
 		}
 	}
 }
+
 func build(t *testing.T) string {
 	t.Helper()
 	bin := filepath.Join(t.TempDir(), "otel-store")
-	cmd := exec.Command("go", "build", "-o", bin, ".")
+	cmd := exec.CommandContext(t.Context(), "go", "build", "-o", bin, ".")
 	cmd.Dir = "../../.."
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))
 	}
 	return bin
 }
+
 func freePort(t *testing.T) string {
 	t.Helper()
-	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	var listener net.ListenConfig
+	ln, err := listener.Listen(t.Context(), "tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	port := ln.Addr().(*net.TCPAddr).Port
+	addr, ok := ln.Addr().(*net.TCPAddr)
+	if !ok {
+		t.Fatal("expected TCP address")
+	}
+	port := addr.Port
 	if err := ln.Close(); err != nil {
 		t.Fatal(err)
 	}
 	return strconv.Itoa(port)
 }
+
 func start(t *testing.T, bin, path, args string) (string, func()) {
 	t.Helper()
 	home := t.TempDir()
@@ -79,7 +87,7 @@ func start(t *testing.T, bin, path, args string) (string, func()) {
 	t.Cleanup(func() {
 		if cmd.ProcessState == nil {
 			cancel()
-			_ = cmd.Wait()
+			_ = cmd.Wait() //nolint:errcheck // The process was killed during cleanup.
 		}
 		if diag.Len() > 0 {
 			t.Error(diag.String())
@@ -111,6 +119,7 @@ func start(t *testing.T, bin, path, args string) (string, func()) {
 		}
 	}
 }
+
 func TestServeSDK(t *testing.T) {
 	bin := build(t)
 	for _, args := range []string{"serve", "--user serve", "serve --user", "--ai serve", "serve --ai", "--ai --fmt=json serve", "serve --ai --fmt=json"} {
@@ -119,11 +128,18 @@ func TestServeSDK(t *testing.T) {
 			url, stop := start(t, bin, path, args)
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
-			exp, err := otlptracehttp.New(ctx, otlptracehttp.WithEndpointURL(url+"/v1/traces"), otlptracehttp.WithCompression(otlptracehttp.GzipCompression))
+			exp, err := otlptracehttp.New(
+				ctx,
+				otlptracehttp.WithEndpointURL(url+"/v1/traces"),
+				otlptracehttp.WithCompression(otlptracehttp.GzipCompression),
+			)
 			if err != nil {
 				t.Fatal(err)
 			}
-			tp := sdk.NewTracerProvider(sdk.WithSyncer(exp), sdk.WithResource(resource.NewSchemaless(attribute.String("service.name", "checkout"))))
+			tp := sdk.NewTracerProvider(
+				sdk.WithSyncer(exp),
+				sdk.WithResource(resource.NewSchemaless(attribute.String("service.name", "checkout"))),
+			)
 			_, span := tp.Tracer("test").Start(ctx, "checkout")
 			span.End()
 			if err := tp.Shutdown(ctx); err != nil {
@@ -134,10 +150,17 @@ func TestServeSDK(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					t.Error(err)
+				}
+			}()
 			var count int
 			var name, service string
-			if err := db.QueryRow("SELECT count(*), min(name), min(service) FROM spans").Scan(&count, &name, &service); err != nil || count != 1 || name != "checkout" || service != "checkout" {
+			if err := db.QueryRowContext(t.Context(), "SELECT count(*), min(name), min(service) FROM spans").Scan(&count, &name, &service); err != nil ||
+				count != 1 ||
+				name != "checkout" ||
+				service != "checkout" {
 				t.Fatal(count, name, service, err)
 			}
 			if err := db.Close(); err != nil {
@@ -150,13 +173,20 @@ func TestServeSDK(t *testing.T) {
 			defer stop()
 			traceID := span.SpanContext().TraceID().String()
 			for _, route := range []string{"/api/traces", "/api/traces/" + traceID, "/", "/traces/" + traceID} {
-				resp, err := http.Get(url + route)
+				req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url+route, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				resp, err := http.DefaultClient.Do(req)
 				if err != nil {
 					t.Fatal(err)
 				}
 				body, err := io.ReadAll(resp.Body)
-				resp.Body.Close()
-				if err != nil || resp.StatusCode != 200 || !bytes.Contains(body, []byte(traceID)) || !bytes.Contains(body, []byte("checkout")) {
+				if err := resp.Body.Close(); err != nil {
+					t.Fatal(err)
+				}
+				if err != nil || resp.StatusCode != 200 || !bytes.Contains(body, []byte(traceID)) ||
+					!bytes.Contains(body, []byte("checkout")) {
 					t.Fatal(route, err, string(body))
 				}
 			}
@@ -170,6 +200,7 @@ func TestServeSDK(t *testing.T) {
 		})
 	}
 }
+
 func TestBusyStore(t *testing.T) {
 	bin := build(t)
 	path := filepath.Join(t.TempDir(), "locked.db")
@@ -198,12 +229,31 @@ func TestScopedRestart(t *testing.T) {
 		if project != "" {
 			ns = fmt.Sprintf(`,{"key":"service.namespace","value":{"stringValue":"%s"}}`, project)
 		}
-		body := fmt.Sprintf(`{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"api"}},{"key":"deployment.environment.name","value":{"stringValue":"prod"}}%s]},"scopeSpans":[{"spans":[{"traceId":"%s","spanId":"%016x","name":"call","startTimeUnixNano":"%d","endTimeUnixNano":"%d"}]}]}]}`, ns, tid, i+1, now, now)
-		resp, err := http.Post(endpoint+"/v1/traces", "application/json", strings.NewReader(body))
+		body := fmt.Sprintf(
+			`{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"api"}},{"key":"deployment.environment.name","value":{"stringValue":"prod"}}%s]},"scopeSpans":[{"spans":[{"traceId":"%s","spanId":"%016x","name":"call","startTimeUnixNano":"%d","endTimeUnixNano":"%d"}]}]}]}`,
+			ns,
+			tid,
+			i+1,
+			now,
+			now,
+		)
+		req, err := http.NewRequestWithContext(
+			t.Context(),
+			http.MethodPost,
+			endpoint+"/v1/traces",
+			strings.NewReader(body),
+		)
 		if err != nil {
 			t.Fatal(err)
 		}
-		resp.Body.Close()
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := resp.Body.Close(); err != nil {
+			t.Fatal(err)
+		}
 		if resp.StatusCode != 200 {
 			t.Fatal(resp.Status)
 		}
@@ -213,7 +263,8 @@ func TestScopedRestart(t *testing.T) {
 	port := strings.TrimPrefix(endpoint, "http://127.0.0.1:")
 	read := func(args ...string) string { return runCLI(t, append(args, "--port", port, "--ai")...) }
 	data := read("projects", "list")
-	if strings.Count(data, "\n") != 5 || !strings.Contains(data, `"unassigned":true`) || !strings.Contains(data, `"project":"unassigned"`) {
+	if strings.Count(data, "\n") != 5 || !strings.Contains(data, `"unassigned":true`) ||
+		!strings.Contains(data, `"project":"unassigned"`) {
 		t.Fatal(data)
 	}
 	data = read("projects", "list", "--limit=1")
@@ -221,7 +272,8 @@ func TestScopedRestart(t *testing.T) {
 		Next string `json:"next_cursor"`
 	}
 	firstPage := strings.Split(strings.TrimSpace(data), "\n")
-	if len(firstPage) != 2 || json.Unmarshal([]byte(firstPage[1]), &next) != nil || next.Next == "" || !strings.Contains(firstPage[0], `"unassigned":true`) {
+	if len(firstPage) != 2 || json.Unmarshal([]byte(firstPage[1]), &next) != nil || next.Next == "" ||
+		!strings.Contains(firstPage[0], `"unassigned":true`) {
 		t.Fatal(data)
 	}
 	data = read("projects", "list", "--limit=1", "--cursor", next.Next)
@@ -242,7 +294,10 @@ func TestScopedRestart(t *testing.T) {
 		Next string `json:"next_cursor"`
 	}
 	lines := strings.Split(strings.TrimSpace(data), "\n")
-	if len(lines) != 2 || !strings.Contains(lines[0], `"span_id":"0000000000000001"`) || !strings.Contains(lines[0], `"environment":"prod"`) || json.Unmarshal([]byte(lines[1]), &meta) != nil || meta.Next == "" {
+	if len(lines) != 2 || !strings.Contains(lines[0], `"span_id":"0000000000000001"`) ||
+		!strings.Contains(lines[0], `"environment":"prod"`) ||
+		json.Unmarshal([]byte(lines[1]), &meta) != nil ||
+		meta.Next == "" {
 		t.Fatal(data)
 	}
 	data = read(append(args, "--cursor", meta.Next)...)
@@ -258,9 +313,13 @@ func TestScopedRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	var count int
-	if err := db.QueryRow("SELECT count(*) FROM spans").Scan(&count); err != nil || count != 5 {
+	if err := db.QueryRowContext(t.Context(), "SELECT count(*) FROM spans").Scan(&count); err != nil || count != 5 {
 		t.Fatal(count, err)
 	}
 }

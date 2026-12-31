@@ -1,3 +1,6 @@
+// internal/cli/serve.go
+// Start the trace store from the CLI.
+
 package cli
 
 import (
@@ -22,7 +25,7 @@ func newServe(format *string) *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			cfg, err := config.Runtime()
 			if err != nil {
-				return err
+				return fmt.Errorf("read server settings: %w", err)
 			}
 			if cmd.Flags().Changed("port") {
 				cfg.Port = port
@@ -44,7 +47,10 @@ func newServe(format *string) *cobra.Command {
 					return encode(out, *format, map[string]string{"url": url})
 				}
 				_, err := fmt.Fprintln(out, "Listening on", url)
-				return err
+				if err != nil {
+					return fmt.Errorf("write server readiness: %w", err)
+				}
+				return nil
 			})
 		},
 	}

@@ -24,22 +24,38 @@ func runCLI(t *testing.T, args ...string) string {
 func TestQueryModes(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/traces" || r.URL.Query().Get("service") != "checkout" || r.URL.Query().Get("limit") != "2" {
+		if r.URL.Path != "/api/traces" || r.URL.Query().Get("service") != "checkout" ||
+			r.URL.Query().Get("limit") != "2" {
 			t.Error(r.URL)
 		}
-		fmt.Fprint(w, `{"traces":[{"trace_id":"11111111111111111111111111111111","start_ns":1799999999999999999,"services":["checkout"]},{"trace_id":"22222222222222222222222222222222","services":["checkout"]}],"next":"cursor=abc&limit=2"}`)
+		_, _ = fmt.Fprint( //nolint:errcheck // The client asserts the response.
+			w,
+			`{"traces":[{"trace_id":"11111111111111111111111111111111","start_ns":1799999999999999999,"services":["checkout"]},{"trace_id":"22222222222222222222222222222222","services":["checkout"]}],"next":"cursor=abc&limit=2"}`,
+		)
 	}))
 	defer srv.Close()
 	run := func(args ...string) string {
-		return runCLI(t, append(args, "--port", strings.TrimPrefix(srv.URL, "http://127.0.0.1:"), "--service=checkout", "--limit=2")...)
+		return runCLI(
+			t,
+			append(
+				args,
+				"--port",
+				strings.TrimPrefix(srv.URL, "http://127.0.0.1:"),
+				"--service=checkout",
+				"--limit=2",
+			)...)
 	}
 	human := run("query")
-	if !strings.Contains(human, "checkout") || !strings.Contains(human, "cursor=abc") || human != run("--user", "query") || human != run("query", "--user") {
+	if !strings.Contains(human, "checkout") || !strings.Contains(human, "cursor=abc") ||
+		human != run("--user", "query") ||
+		human != run("query", "--user") {
 		t.Fatal(human)
 	}
 	ndjson := run("--ai", "query")
 	lines := strings.Split(strings.TrimSpace(ndjson), "\n")
-	if len(lines) != 2 || ndjson != run("query", "--ai") || !strings.Contains(lines[0], "1799999999999999999") || strings.Contains(lines[0], "next") || !strings.Contains(lines[1], "cursor=abc") {
+	if len(lines) != 2 || ndjson != run("query", "--ai") || !strings.Contains(lines[0], "1799999999999999999") ||
+		strings.Contains(lines[0], "next") ||
+		!strings.Contains(lines[1], "cursor=abc") {
 		t.Fatal(ndjson)
 	}
 	for _, line := range lines {
@@ -58,10 +74,16 @@ func TestQueryTerminalText(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/traces" {
-			fmt.Fprint(w, `{"traces":[{"trace_id":"11111111111111111111111111111111","services":["checkout\u001b[2J"]}]}`)
+			_, _ = fmt.Fprint( //nolint:errcheck // The client asserts the response.
+				w,
+				`{"traces":[{"trace_id":"11111111111111111111111111111111","services":["checkout\u001b[2J"]}]}`,
+			)
 			return
 		}
-		fmt.Fprint(w, `{"spans":[{"trace_id":"11111111111111111111111111111111","span_id":"2222222222222222","service":"checkout\u001b[2J","name":"submit\rtest"}]}`)
+		_, _ = fmt.Fprint( //nolint:errcheck // The client asserts the response.
+			w,
+			`{"spans":[{"trace_id":"11111111111111111111111111111111","span_id":"2222222222222222","service":"checkout\u001b[2J","name":"submit\rtest"}]}`,
+		)
 	}))
 	defer srv.Close()
 	args := []string{"query", "--port", strings.TrimPrefix(srv.URL, "http://127.0.0.1:")}
@@ -80,20 +102,24 @@ func TestQueryFailure(t *testing.T) {
 			case "status":
 				http.Error(w, "oops", 500)
 			case "redirect":
-				http.Redirect(w, r, "/ok", 302)
+				http.Redirect(w, r, "/ok", http.StatusFound)
 			case "invalid":
-				fmt.Fprint(w, `{"traces":[{},`)
+				_, _ = fmt.Fprint(w, `{"traces":[{},`) //nolint:errcheck // The client asserts the response.
 			case "trailing":
-				fmt.Fprint(w, `{"traces":[]} {}`)
+				_, _ = fmt.Fprint(w, `{"traces":[]} {}`) //nolint:errcheck // The client asserts the response.
 			default:
-				fmt.Fprint(w, `{"traces":[]}`)
+				_, _ = fmt.Fprint(w, `{"traces":[]}`) //nolint:errcheck // The client asserts the response.
 			}
 		}))
 		if args[0] == "--service=refused" {
 			srv.Close()
 		}
 		var out, diag bytes.Buffer
-		err := cli.Execute(append([]string{"query", "--port", strings.TrimPrefix(srv.URL, "http://127.0.0.1:")}, args...), &out, &diag)
+		err := cli.Execute(
+			append([]string{"query", "--port", strings.TrimPrefix(srv.URL, "http://127.0.0.1:")}, args...),
+			&out,
+			&diag,
+		)
 		srv.Close()
 		if err == nil || out.Len() != 0 || diag.Len() == 0 {
 			t.Fatal(args, err, out.String(), diag.String())

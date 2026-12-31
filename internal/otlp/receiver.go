@@ -1,3 +1,6 @@
+// internal/otlp/receiver.go
+// Receive and validate OTLP trace exports.
+
 package otlp
 
 import (
@@ -46,9 +49,15 @@ func Receiver(save func(context.Context, *collectortrace.ExportTraceServiceReque
 			if code == 429 || code == 503 {
 				w.Header().Set("Retry-After", "1")
 			}
-			body, _ := marshal(msg)
+			body, err := marshal(msg)
+			if err != nil {
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
 			w.WriteHeader(code)
-			_, _ = w.Write(body)
+			if _, err := w.Write(body); err != nil {
+				return // The response is already committed.
+			}
 		}
 		select {
 		case slots <- struct{}{}:
@@ -58,7 +67,8 @@ func Receiver(save func(context.Context, *collectortrace.ExportTraceServiceReque
 			return
 		}
 		enc := strings.ToLower(strings.Join(r.Header.Values("Content-Encoding"), ","))
-		if err != nil || len(r.Header.Values("Content-Type")) != 1 || (typ != jsonType && typ != protobufType) || (enc != "" && enc != "identity" && enc != "gzip") {
+		if err != nil || len(r.Header.Values("Content-Type")) != 1 || (typ != jsonType && typ != protobufType) ||
+			(enc != "" && enc != "identity" && enc != "gzip") {
 			respond(415, codes.InvalidArgument)
 			return
 		}
@@ -71,7 +81,7 @@ func Receiver(save func(context.Context, *collectortrace.ExportTraceServiceReque
 			var gz *gzip.Reader
 			gz, err = gzip.NewReader(bytes.NewReader(data))
 			if err == nil {
-				defer gz.Close()
+				defer gz.Close() //nolint:errcheck // The read checks the gzip stream.
 				data, err = io.ReadAll(io.LimitReader(gz, decodedLimit+1))
 				if len(data) > decodedLimit {
 					respond(413, codes.ResourceExhausted)
@@ -100,7 +110,8 @@ func valid(req *collectortrace.ExportTraceServiceRequest) bool {
 	for _, resource := range req.ResourceSpans {
 		for _, scope := range resource.ScopeSpans {
 			for _, span := range scope.Spans {
-				if !validID(span.TraceId, 16) || !validID(span.SpanId, 8) || span.EndTimeUnixNano < span.StartTimeUnixNano {
+				if !validID(span.TraceId, 16) || !validID(span.SpanId, 8) ||
+					span.EndTimeUnixNano < span.StartTimeUnixNano {
 					return false
 				}
 				if len(span.ParentSpanId) > 0 && !validID(span.ParentSpanId, 8) {

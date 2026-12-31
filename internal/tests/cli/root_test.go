@@ -35,7 +35,8 @@ func TestInitOutput(t *testing.T) {
 				Path    string
 				Created bool
 			}
-			if err := json.Unmarshal(out.Bytes(), &result); err != nil || !result.Created || !strings.HasSuffix(result.Path, "/.config/dashboard/ots.json") {
+			if err := json.Unmarshal(out.Bytes(), &result); err != nil || !result.Created ||
+				!strings.HasSuffix(result.Path, "/.config/dashboard/ots.json") {
 				t.Fatalf("%s: %v", &out, err)
 			}
 			if (strings.Count(out.String(), "\n") == 1) != (format == "ndjson") {

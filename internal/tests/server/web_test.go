@@ -25,6 +25,7 @@ func TestBrowser(t *testing.T) {
 		t.Fatal(detail, list)
 	}
 }
+
 func TestBrowserNext(t *testing.T) {
 	h := server.Handler(store(t), 24750)
 	seed(t, h, 2, time.Now().Add(-time.Minute))

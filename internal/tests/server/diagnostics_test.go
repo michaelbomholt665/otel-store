@@ -2,9 +2,10 @@ package server_test
 
 import (
 	"encoding/json"
-	"otel-store/internal/server"
 	"testing"
 	"time"
+
+	"otel-store/internal/server"
 )
 
 func TestDiagnosticScope(t *testing.T) {

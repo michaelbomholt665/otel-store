@@ -20,7 +20,7 @@ func TestInit(t *testing.T) {
 		t.Fatalf("defaults: %+v, %v", cfg, err)
 	}
 	const custom = `{"port":1234}`
-	if err := os.WriteFile(path, []byte(custom), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(custom), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	created, err = config.Init(dir)
@@ -40,7 +40,7 @@ func TestInit(t *testing.T) {
 func TestRejectInvalidConfig(t *testing.T) {
 	dir := t.TempDir()
 	for _, data := range []string{`{`, `null`, `{} {}`, `{"host":"any"}`, `{"port":0}`, `{"port":65536}`, `{"database_path":" "}`} {
-		if err := os.WriteFile(filepath.Join(dir, "ots.json"), []byte(data), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "ots.json"), []byte(data), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := config.Init(dir); err == nil {
@@ -59,18 +59,18 @@ func TestRuntime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(dir, 0700); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, config.Filename)
-	if err := os.WriteFile(path, []byte(`{"port":1234,"database_path":"my.db"}`), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"port":1234,"database_path":"my.db"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err = config.Runtime()
 	if err != nil || cfg.Port != 1234 || cfg.DatabasePath != "my.db" {
 		t.Fatal(cfg, err)
 	}
-	if err := os.WriteFile(path, []byte("{"), 0600); err != nil {
+	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := config.Runtime(); err == nil {

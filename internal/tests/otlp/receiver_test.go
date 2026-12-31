@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	"encoding/hex"
 	"errors"
 	"io"
 	"net/http"
@@ -13,6 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"otel-store/internal/otlp"
+
 	collector "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	common "go.opentelemetry.io/proto/otlp/common/v1"
 	trace "go.opentelemetry.io/proto/otlp/trace/v1"
@@ -20,7 +21,6 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
-	"otel-store/internal/otlp"
 )
 
 type request = collector.ExportTraceServiceRequest
@@ -37,11 +37,23 @@ const (
 )
 
 func valid() *request {
-	a, _ := hex.DecodeString("abcd0123456789ef")
-	b, _ := hex.DecodeString("ef0123456789abcd")
-	s := &trace.Span{TraceId: bytes.Repeat(a, 2), SpanId: a, ParentSpanId: b, Kind: 2, StartTimeUnixNano: 1700000000000000001, EndTimeUnixNano: 1700000000000000002, Links: []*trace.Span_Link{{TraceId: bytes.Repeat(b, 2), SpanId: b}}, Attributes: []*common.KeyValue{{Key: "raw", Value: &common.AnyValue{Value: &common.AnyValue_BytesValue{BytesValue: []byte{1, 2}}}}}}
+	a := []byte{0xab, 0xcd, 0x01, 0x23, 0x45, 0x67, 0x89, 0xef}
+	b := []byte{0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd}
+	s := &trace.Span{
+		TraceId:           bytes.Repeat(a, 2),
+		SpanId:            a,
+		ParentSpanId:      b,
+		Kind:              2,
+		StartTimeUnixNano: 1700000000000000001,
+		EndTimeUnixNano:   1700000000000000002,
+		Links:             []*trace.Span_Link{{TraceId: bytes.Repeat(b, 2), SpanId: b}},
+		Attributes: []*common.KeyValue{
+			{Key: "raw", Value: &common.AnyValue{Value: &common.AnyValue_BytesValue{BytesValue: []byte{1, 2}}}},
+		},
+	}
 	return &request{ResourceSpans: []*trace.ResourceSpans{{ScopeSpans: []*trace.ScopeSpans{{Spans: []*trace.Span{s}}}}}}
 }
+
 func binary(t *testing.T, r *request) []byte {
 	t.Helper()
 	data, err := proto.Marshal(r)
@@ -50,6 +62,7 @@ func binary(t *testing.T, r *request) []byte {
 	}
 	return data
 }
+
 func zip(t *testing.T, data []byte) []byte {
 	t.Helper()
 	var buf bytes.Buffer
@@ -62,14 +75,16 @@ func zip(t *testing.T, data []byte) []byte {
 	}
 	return buf.Bytes()
 }
+
 func post(h http.Handler, typ, enc string, body io.Reader) *httptest.ResponseRecorder {
-	r := httptest.NewRequest("POST", "/v1/traces", body)
+	r := httptest.NewRequestWithContext(context.Background(), "POST", "/v1/traces", body)
 	r.Header.Set("Content-Type", typ)
 	r.Header.Set("Content-Encoding", enc)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	return w
 }
+
 func check(t *testing.T, w *httptest.ResponseRecorder, typ string, code int, rpc codes.Code) {
 	t.Helper()
 	if w.Code != code || w.Header().Get("Content-Type") != typ {
@@ -94,6 +109,7 @@ func check(t *testing.T, w *httptest.ResponseRecorder, typ string, code int, rpc
 		t.Fatal(w.Header())
 	}
 }
+
 func TestExport(t *testing.T) {
 	want := valid()
 	for typ, data := range map[string][]byte{pb: binary(t, want), js: []byte(fixture)} {
@@ -112,6 +128,7 @@ func TestExport(t *testing.T) {
 		}
 	}
 }
+
 func TestReject(t *testing.T) {
 	mixed := valid()
 	scope := mixed.ResourceSpans[0].ScopeSpans[0]
@@ -123,10 +140,22 @@ func TestReject(t *testing.T) {
 		data           []byte
 		code           int
 	}{
-		{"mixed", pb, "", binary(t, mixed), 400}, {"binary", pb, "", []byte{255}, 400}, {"json", js, "", []byte("{"), 400}, {"trailing", js, "", []byte(fixture + "{}"), 400},
-		{"parent", js, "", changed("Ef0123456789abCd", "00"), 400}, {"link", js, "", changed("Ef0123456789abCdEf0123456789abCd", strings.Repeat("0", 32)), 400}, {"hex", js, "", changed("AbCd", "zzzz"), 400}, {"enum", js, "", changed(`"kind":2`, `"kind":"SPAN_KIND_SERVER"`), 400}, {"snake", js, "", changed("resourceSpans", "resource_spans"), 400},
-		{"time", js, "", changed("000002", "000000"), 400}, {"truncated", js, "gzip", gz[:len(gz)-1], 400}, {"gzip", pb, "gzip", []byte("bad"), 400},
-		{"wire", pb, "", make([]byte, 4<<20+1), 413}, {"inflated", js, "gzip", zip(t, make([]byte, 16<<20+1)), 413}, {"media", "text/plain", "", nil, 415}, {"encoding", js, "br", nil, 415},
+		{"mixed", pb, "", binary(t, mixed), 400},
+		{"binary", pb, "", []byte{255}, 400},
+		{"json", js, "", []byte("{"), 400},
+		{"trailing", js, "", []byte(fixture + "{}"), 400},
+		{"parent", js, "", changed("Ef0123456789abCd", "00"), 400},
+		{"link", js, "", changed("Ef0123456789abCdEf0123456789abCd", strings.Repeat("0", 32)), 400},
+		{"hex", js, "", changed("AbCd", "zzzz"), 400},
+		{"enum", js, "", changed(`"kind":2`, `"kind":"SPAN_KIND_SERVER"`), 400},
+		{"snake", js, "", changed("resourceSpans", "resource_spans"), 400},
+		{"time", js, "", changed("000002", "000000"), 400},
+		{"truncated", js, "gzip", gz[:len(gz)-1], 400},
+		{"gzip", pb, "gzip", []byte("bad"), 400},
+		{"wire", pb, "", make([]byte, 4<<20+1), 413},
+		{"inflated", js, "gzip", zip(t, make([]byte, 16<<20+1)), 413},
+		{"media", "text/plain", "", nil, 415},
+		{"encoding", js, "br", nil, 415},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
@@ -155,7 +184,9 @@ func TestOverload(t *testing.T) {
 	entered := make(chan struct{}, 4)
 	release := make(chan struct{})
 	done := make(chan *httptest.ResponseRecorder, 4)
-	h := otlp.Receiver(func(context.Context, *request) error { calls.Add(1); entered <- struct{}{}; <-release; return nil })
+	h := otlp.Receiver(
+		func(context.Context, *request) error { calls.Add(1); entered <- struct{}{}; <-release; return nil },
+	)
 	send := func() *httptest.ResponseRecorder { return post(h, js, "", strings.NewReader(fixture)) }
 	for range 4 {
 		go func() { done <- send() }()
@@ -182,6 +213,7 @@ func TestOverload(t *testing.T) {
 		t.Fatal(calls.Load())
 	}
 }
+
 func TestCommitFailure(t *testing.T) {
 	entered := make(chan struct{})
 	release := make(chan struct{})

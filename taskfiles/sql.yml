@@ -1,3 +1,5 @@
+# taskfiles/sql.yml
+# Format and lint DuckDB SQL files.
 version: "3"
 
 silent: true
@@ -14,22 +16,10 @@ tasks:
           sh scripts/quiet.sh 1 sqlfluff format {{.DATABASE}}/migrations {{.DATABASE}}/queries
         fi
 
-  gen:
-    desc: Generate Go code from DuckDB queries
-    cmds:
-      - |
-        if [ -n "$(find {{.DATABASE}}/queries -name '*.sql' -print -quit)" ]; then
-          sh scripts/quiet.sh none sqlc generate
-        fi
-
   lint:
-    desc: Lint DuckDB SQL and check generated Go code
+    desc: Lint DuckDB SQL
     cmds:
       - |
         if [ -n "$(find {{.DATABASE}}/migrations {{.DATABASE}}/queries -name '*.sql' -print -quit)" ]; then
           sh scripts/quiet.sh 1 sqlfluff lint {{.DATABASE}}/migrations {{.DATABASE}}/queries
-        fi
-      - |
-        if [ -n "$(find {{.DATABASE}}/queries -name '*.sql' -print -quit)" ]; then
-          sh scripts/quiet.sh 1 sqlc diff
         fi

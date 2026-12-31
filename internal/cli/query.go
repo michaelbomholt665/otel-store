@@ -1,3 +1,6 @@
+// internal/cli/query.go
+// Request and display stored traces.
+
 package cli
 
 import (
@@ -21,7 +24,7 @@ import (
 func queryBase(cmd *cobra.Command, port int) (string, error) {
 	cfg, err := config.Runtime()
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("read query settings: %w", err)
 	}
 	if !cmd.Flags().Changed("port") {
 		port = cfg.Port
@@ -33,7 +36,10 @@ func queryBase(cmd *cobra.Command, port int) (string, error) {
 }
 
 func queryClient() *http.Client {
-	return &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	return &http.Client{
+		Timeout:       30 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 }
 
 func newQuery(format *string) *cobra.Command {
@@ -87,19 +93,19 @@ func newQuery(format *string) *cobra.Command {
 func runQuery(ctx context.Context, client *http.Client, endpoint, format string, out io.Writer) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return err
+		return fmt.Errorf("create trace request: %w", err)
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return err
+		return fmt.Errorf("send trace request: %w", err)
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // The read result determines success.
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return fmt.Errorf("query: %s", resp.Status)
 	}
 	data, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return err
+		return fmt.Errorf("read trace response: %w", err)
 	}
 	var page server.Page
 	if err := json.Unmarshal(data, &page); err != nil {
@@ -128,7 +134,7 @@ func runQuery(ctx context.Context, client *http.Client, endpoint, format string,
 			Spans  []json.RawMessage `json:"spans"`
 		}
 		if err := json.Unmarshal(data, &raw); err != nil {
-			return err
+			return fmt.Errorf("decode trace rows: %w", err)
 		}
 		rows := raw.Traces
 		if detail {
@@ -137,12 +143,15 @@ func runQuery(ctx context.Context, client *http.Client, endpoint, format string,
 		if n := len(rows); n > 0 && page.Next != "" {
 			var last map[string]json.RawMessage
 			if err := json.Unmarshal(rows[n-1], &last); err != nil {
-				return err
+				return fmt.Errorf("decode last trace row: %w", err)
 			}
-			last["next"], _ = json.Marshal(page.Next)
+			last["next"], err = json.Marshal(page.Next)
+			if err != nil {
+				return fmt.Errorf("encode trace cursor: %w", err)
+			}
 			rows[n-1], err = json.Marshal(last)
 			if err != nil {
-				return err
+				return fmt.Errorf("encode last trace row: %w", err)
 			}
 		}
 		for _, row := range rows {
@@ -161,7 +170,15 @@ func printPage(out io.Writer, page server.Page) error {
 	if page.Traces != nil {
 		fmt.Fprintln(&b, "Start (UTC)\tServices\tSpans\tError\tTrace ID")
 		for _, row := range page.Traces {
-			fmt.Fprintf(&b, "%s\t%q\t%d\t%t\t%s\n", server.UTCStart(row.StartNS), strings.Join(row.Services, ", "), row.SpanCount, row.Error, row.TraceID)
+			fmt.Fprintf(
+				&b,
+				"%s\t%q\t%d\t%t\t%s\n",
+				server.UTCStart(row.StartNS),
+				strings.Join(row.Services, ", "),
+				row.SpanCount,
+				row.Error,
+				row.TraceID,
+			)
 		}
 	} else if len(page.Spans) > 0 {
 		fmt.Fprintln(&b, "Trace", page.Spans[0].TraceID)
@@ -174,5 +191,8 @@ func printPage(out io.Writer, page server.Page) error {
 		fmt.Fprintln(&b, "Next:", page.Next)
 	}
 	_, err := io.WriteString(out, b.String())
-	return err
+	if err != nil {
+		return fmt.Errorf("write trace output: %w", err)
+	}
+	return nil
 }

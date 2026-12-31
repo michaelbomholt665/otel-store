@@ -1,3 +1,6 @@
+// internal/otlp/json.go
+// Decode JSON OTLP trace requests.
+
 package otlp
 
 import (
@@ -27,9 +30,12 @@ func decodeJSON(data []byte, dst *collectortrace.ExportTraceServiceRequest) erro
 	}
 	data, err := json.Marshal(root)
 	if err != nil {
-		return err
+		return errJSON
 	}
-	return protojson.Unmarshal(data, dst)
+	if err := protojson.Unmarshal(data, dst); err != nil {
+		return errJSON
+	}
+	return nil
 }
 
 // Walk known fields only. JSON marshaling converts decoded ID bytes to protojson base64.
@@ -50,7 +56,8 @@ func normalize(obj map[string]any, desc protoreflect.MessageDescriptor) error {
 				return errJSON
 			}
 		case protoreflect.BytesKind:
-			if desc.FullName() != "opentelemetry.proto.trace.v1.Span" && desc.FullName() != "opentelemetry.proto.trace.v1.Span.Link" {
+			if desc.FullName() != "opentelemetry.proto.trace.v1.Span" &&
+				desc.FullName() != "opentelemetry.proto.trace.v1.Span.Link" {
 				continue
 			}
 			if key != "traceId" && key != "spanId" && key != "parentSpanId" {
@@ -62,13 +69,16 @@ func normalize(obj map[string]any, desc protoreflect.MessageDescriptor) error {
 			}
 			id, err := hex.DecodeString(s)
 			if err != nil {
-				return err
+				return errJSON
 			}
 			obj[key] = id
 		case protoreflect.MessageKind:
 			values := []any{v}
 			if field.IsList() {
-				values, _ = v.([]any)
+				values = nil
+				if list, ok := v.([]any); ok {
+					values = list
+				}
 			}
 			for _, item := range values {
 				if child, ok := item.(map[string]any); ok {

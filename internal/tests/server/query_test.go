@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -21,7 +22,12 @@ const (
 )
 
 func request(h http.Handler, method, path, body string) *httptest.ResponseRecorder {
-	r := httptest.NewRequest(method, "http://localhost:24750"+path, strings.NewReader(body))
+	r := httptest.NewRequestWithContext(
+		context.Background(),
+		method,
+		"http://localhost:24750"+path,
+		strings.NewReader(body),
+	)
 	r.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
@@ -36,10 +42,32 @@ func seed(t *testing.T, h http.Handler, n int, start time.Time) {
 		if i == 1 {
 			tid = id
 		}
-		spans = append(spans, fmt.Sprintf(`{"traceId":"%s","spanId":"1234567890abcdef","parentSpanId":"%s","name":"submit","startTimeUnixNano":"%d","endTimeUnixNano":"%d","status":{"code":2},"attributes":[{"key":"test","value":{"stringValue":"<script>alert(1)</script>"}}],"links":[{"traceId":"%s","spanId":"%s"}]}`, tid, missing, start.UnixNano(), start.Add(124*time.Millisecond).UnixNano(), id, missing))
+		spans = append(
+			spans,
+			fmt.Sprintf(
+				`{"traceId":"%s","spanId":"1234567890abcdef","parentSpanId":"%s","name":"submit","startTimeUnixNano":"%d","endTimeUnixNano":"%d","status":{"code":2},"attributes":[{"key":"test","value":{"stringValue":"<script>alert(1)</script>"}}],"links":[{"traceId":"%s","spanId":"%s"}]}`,
+				tid,
+				missing,
+				start.UnixNano(),
+				start.Add(124*time.Millisecond).UnixNano(),
+				id,
+				missing,
+			),
+		)
 	}
-	spans = append(spans, fmt.Sprintf(`{"traceId":"%s","spanId":"ffffffffffffffff","startTimeUnixNano":"%d","endTimeUnixNano":"%d"}`, id, start.UnixNano()+1, start.UnixNano()+2))
-	body := `{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"checkout"}}]},"scopeSpans":[{"spans":[` + strings.Join(spans, ",") + `]}]}]}`
+	spans = append(
+		spans,
+		fmt.Sprintf(
+			`{"traceId":"%s","spanId":"ffffffffffffffff","startTimeUnixNano":"%d","endTimeUnixNano":"%d"}`,
+			id,
+			start.UnixNano()+1,
+			start.UnixNano()+2,
+		),
+	)
+	body := `{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"checkout"}}]},"scopeSpans":[{"spans":[` + strings.Join(
+		spans,
+		",",
+	) + `]}]}]}`
 	if w := request(h, "POST", "/v1/traces", body); w.Code != 200 {
 		t.Fatal(w.Code, w.Body)
 	}
@@ -53,6 +81,7 @@ func get(t *testing.T, h http.Handler, path string) string {
 	}
 	return w.Body.String()
 }
+
 func page(t *testing.T, h http.Handler, path string) server.Page {
 	t.Helper()
 	var p server.Page
@@ -61,6 +90,7 @@ func page(t *testing.T, h http.Handler, path string) server.Page {
 	}
 	return p
 }
+
 func TestListWindow(t *testing.T) {
 	h := server.Handler(store(t), 24750)
 	seed(t, h, 101, time.Now().Add(-30*time.Minute))
@@ -76,7 +106,11 @@ func TestListWindow(t *testing.T) {
 	if q.Get("from") != to.Add(-time.Hour).Format(time.RFC3339Nano) {
 		t.Fatal(q)
 	}
-	body := fmt.Sprintf(`{"resourceSpans":[{"scopeSpans":[{"spans":[{"traceId":"ffffffffffffffffffffffffffffffff","spanId":"1111111111111111","startTimeUnixNano":"%d","endTimeUnixNano":"%d"}]}]}]}`, to.UnixNano(), to.UnixNano())
+	body := fmt.Sprintf(
+		`{"resourceSpans":[{"scopeSpans":[{"spans":[{"traceId":"ffffffffffffffffffffffffffffffff","spanId":"1111111111111111","startTimeUnixNano":"%d","endTimeUnixNano":"%d"}]}]}]}`,
+		to.UnixNano(),
+		to.UnixNano(),
+	)
 	if w := request(h, "POST", "/v1/traces", body); w.Code != 200 {
 		t.Fatal(w.Body)
 	}
@@ -89,13 +123,16 @@ func TestListWindow(t *testing.T) {
 	q.Del("cursor")
 	q.Set("limit", "100")
 	maxPage := page(t, h, api+"?"+q.Encode())
-	if len(first.Traces) != 50 || len(second.Traces) != 50 || len(maxPage.Traces) != 100 || len(last.Traces) != 1 || last.Traces[0].TraceID != id || last.Next != "" {
+	if len(first.Traces) != 50 || len(second.Traces) != 50 || len(maxPage.Traces) != 100 || len(last.Traces) != 1 ||
+		last.Traces[0].TraceID != id ||
+		last.Next != "" {
 		t.Fatal(first.Next, second.Next, last)
 	}
 	if got := get(t, h, api+"?error=false&service=checkout"); strings.TrimSpace(got) != `{"traces":[]}` {
 		t.Fatal(got)
 	}
 }
+
 func TestBadQuery(t *testing.T) {
 	h := server.Handler(store(t), 24750)
 	for _, suffix := range []string{"/abc", "/" + strings.Repeat("0", 32), "/" + strings.Repeat("z", 32), "/" + id + "?service=x", "?limit=0", "?limit=101", "?limit=1&limit=2", "?cursor=!", "?cursor=" + base64.RawURLEncoding.EncodeToString([]byte(`{"id":"`+id+`"}`)), "?error=1", "?from=2020", "?from=1969-12-31T23:59:59Z", "?to=2300-01-01T00:00:00Z", "?from=2020-01-01T00:00:00Z&to=2020-01-01T00:00:00Z", "?x=y", "?service=%zz"} {
@@ -109,10 +146,13 @@ func TestBadQuery(t *testing.T) {
 		t.Fatal(w.Code)
 	}
 }
+
 func TestExhaustedDetail(t *testing.T) {
 	h := server.Handler(store(t), 24750)
 	seed(t, h, 1, time.Now().Add(-time.Minute))
-	overflow := base64.RawURLEncoding.EncodeToString([]byte(`{"start_ns":18446744073709551615,"id":"ffffffffffffffff"}`))
+	overflow := base64.RawURLEncoding.EncodeToString(
+		[]byte(`{"start_ns":18446744073709551615,"id":"ffffffffffffffff"}`),
+	)
 	if w := request(h, "GET", api+"/"+id+"?cursor="+overflow, ""); w.Code != 400 {
 		t.Errorf("overflow: %d", w.Code)
 	}
@@ -134,10 +174,12 @@ func TestDetail(t *testing.T) {
 		t.Fatal(p)
 	}
 	raw := string(p.Spans[0].OTLP)
-	if !strings.Contains(raw, id) || !strings.Contains(raw, `"spanId":"`+missing+`"`) || !strings.Contains(raw, `"code":2`) {
+	if !strings.Contains(raw, id) || !strings.Contains(raw, `"spanId":"`+missing+`"`) ||
+		!strings.Contains(raw, `"code":2`) {
 		t.Fatal(raw)
 	}
-	if next := page(t, h, path+"?"+p.Next); len(next.Spans) != 1 || next.Next != "" || next.Spans[0].SpanID != "ffffffffffffffff" {
+	if next := page(t, h, path+"?"+p.Next); len(next.Spans) != 1 || next.Next != "" ||
+		next.Spans[0].SpanID != "ffffffffffffffff" {
 		t.Fatal(next)
 	}
 }

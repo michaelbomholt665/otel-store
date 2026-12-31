@@ -1,3 +1,6 @@
+// internal/config/config.go
+// Load and validate application settings.
+
 package config
 
 import (
@@ -17,8 +20,8 @@ var developmentDir string
 const Filename = "ots.json"
 
 type Settings struct {
-	Port         int    `json:"port"`
 	DatabasePath string `json:"database_path"`
+	Port         int    `json:"port"`
 }
 
 func defaults() Settings {
@@ -75,11 +78,11 @@ func Load(dir string) (Settings, error) {
 
 // Init reports whether it created the file. Never replace existing settings.
 func Init(dir string) (bool, error) {
-	if err := os.MkdirAll(dir, 0700); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return false, fmt.Errorf("create config directory: %w", err)
 	}
 	path := filepath.Join(dir, Filename)
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if errors.Is(err, os.ErrExist) {
 		_, err = Load(dir)
 		return false, err

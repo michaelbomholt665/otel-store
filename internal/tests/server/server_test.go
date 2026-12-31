@@ -31,17 +31,18 @@ func store(t *testing.T) *sql.DB {
 	})
 	return db
 }
+
 func TestHost(t *testing.T) {
 	db := store(t)
 	h := server.Handler(db, 24750)
 	for _, host := range []string{"foreign.example:24750", "127.0.0.1:24751", "localhost", "[::1]:24750"} {
-		r := httptest.NewRequest("POST", "http://"+host+"/v1/traces", strings.NewReader(export))
+		r := httptest.NewRequestWithContext(t.Context(), "POST", "http://"+host+"/v1/traces", strings.NewReader(export))
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("Origin", "https://foreign.example")
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
 		var n int
-		if err := db.QueryRow("SELECT count(*) FROM spans").Scan(&n); err != nil {
+		if err := db.QueryRowContext(t.Context(), "SELECT count(*) FROM spans").Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		if w.Code != 403 || n != 0 || w.Header().Get("Access-Control-Allow-Origin") != "" {
@@ -71,7 +72,12 @@ func TestIsolatedInstrumentation(t *testing.T) {
 	})
 	h := server.Handler(store(t), 24750)
 	for body, code := range map[string]int{export: 200, "{": 400} {
-		r := httptest.NewRequest("POST", "http://localhost:24750/v1/traces", strings.NewReader(body))
+		r := httptest.NewRequestWithContext(
+			t.Context(),
+			"POST",
+			"http://localhost:24750/v1/traces",
+			strings.NewReader(body),
+		)
 		r.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)

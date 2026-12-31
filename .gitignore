@@ -1,3 +1,6 @@
+# .gitignore
+# Keep local build, data, and workspace files out of Git.
+
 /bin/
 /.otel/
 *.duckdb
@@ -7,3 +10,4 @@
 /.pi/tasks/
 /.pi/delegate/
 /.superpowers/
+/.worktrees/

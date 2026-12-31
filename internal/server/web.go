@@ -1,3 +1,6 @@
+// internal/server/web.go
+// Render browser pages for the trace store.
+
 package server
 
 import (
@@ -53,6 +56,8 @@ func browser(db *sql.DB) http.HandlerFunc {
 			Filters url.Values
 		}{p, id, r.URL.Query()}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		views.ExecuteTemplate(w, name, data)
+		if err := views.ExecuteTemplate(w, name, data); err != nil {
+			return // The template may have already written to the response.
+		}
 	}
 }

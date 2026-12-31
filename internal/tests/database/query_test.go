@@ -38,7 +38,8 @@ func TestWholeTrace(t *testing.T) {
 	f.Service, f.Error = "checkout", new(true)
 	rows, err := database.Traces(t.Context(), db, f)
 	check(t, err)
-	if len(rows) != 1 || rows[0].TraceID != a || rows[0].StartNS != 10 || rows[0].SpanCount != 2 || !rows[0].Error || !slices.Equal(rows[0].Services, []string{"checkout", "pay"}) {
+	if len(rows) != 1 || rows[0].TraceID != a || rows[0].StartNS != 10 || rows[0].SpanCount != 2 || !rows[0].Error ||
+		!slices.Equal(rows[0].Services, []string{"checkout", "pay"}) {
 		t.Fatal(rows)
 	}
 	f.Service, f.Error = "pay", new(false)
@@ -50,7 +51,9 @@ func TestWholeTrace(t *testing.T) {
 
 	details, err := database.Spans(t.Context(), db, a, f.Page)
 	check(t, err)
-	if len(details) != 2 || details[0].Status != "STATUS_CODE_ERROR" || details[0].DurationNS != 3 || details[0].ParentID != "" || details[1].Service != "checkout" {
+	if len(details) != 2 || details[0].Status != "STATUS_CODE_ERROR" || details[0].DurationNS != 3 ||
+		details[0].ParentID != "" ||
+		details[1].Service != "checkout" {
 		t.Fatal(details)
 	}
 	got := new(collectortrace.ExportTraceServiceRequest)
@@ -112,7 +115,8 @@ func TestLateChild(t *testing.T) {
 	p.AfterNS, p.AfterID = page1[0].StartNS, page1[0].SpanID
 	page2, err := database.Spans(t.Context(), db, a, p)
 	check(t, err)
-	if len(oldWindow) != 0 || len(page2) != 2 || page1[0].SpanID >= page2[0].SpanID || page2[0].StartNS != 5 || page2[1].StartNS != 10 {
+	if len(oldWindow) != 0 || len(page2) != 2 || page1[0].SpanID >= page2[0].SpanID || page2[0].StartNS != 5 ||
+		page2[1].StartNS != 10 {
 		t.Fatal(oldWindow, page1, page2)
 	}
 }

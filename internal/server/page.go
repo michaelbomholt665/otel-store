@@ -1,3 +1,6 @@
+// internal/server/page.go
+// Define query pages and convert stored span payloads.
+
 package server
 
 import (
@@ -5,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 
 	collectortrace "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -14,33 +18,37 @@ import (
 )
 
 type Page struct {
+	Next   string             `json:"next,omitempty"`
 	Traces []database.Summary `json:"traces"`
 	Spans  []Span             `json:"spans"`
-	Next   string             `json:"next,omitempty"`
 }
 
 type Span struct {
-	database.Detail
 	OTLP json.RawMessage `json:"otlp"`
+	database.Detail
 }
 
 func envelope(payload []byte) (json.RawMessage, error) {
 	var req collectortrace.ExportTraceServiceRequest
 	if err := proto.Unmarshal(payload, &req); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("decode stored span payload: %w", err)
 	}
 	data, err := (protojson.MarshalOptions{UseEnumNumbers: true}).Marshal(&req)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("encode stored span payload: %w", err)
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
 	var root map[string]any
 	if err := dec.Decode(&root); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read encoded span payload: %w", err)
 	}
 	hexIDs(root)
-	return json.Marshal(root)
+	data, err = json.Marshal(root)
+	if err != nil {
+		return nil, fmt.Errorf("encode span response: %w", err)
+	}
+	return data, nil
 }
 
 // Only protojson-generated ID fields use base64 here. Leave attribute bytes alone.
@@ -54,7 +62,14 @@ func hexIDs(value any) {
 		for key, item := range obj {
 			switch key {
 			case "traceId", "spanId", "parentSpanId":
-				raw, _ := base64.StdEncoding.DecodeString(item.(string))
+				encoded, ok := item.(string)
+				if !ok {
+					continue
+				}
+				raw, err := base64.StdEncoding.DecodeString(encoded)
+				if err != nil {
+					continue
+				}
 				obj[key] = hex.EncodeToString(raw)
 			default:
 				hexIDs(item)

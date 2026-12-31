@@ -1,3 +1,5 @@
+# Taskfile.yml
+# Define the project development and verification tasks.
 version: "3"
 
 silent: true
@@ -20,11 +22,10 @@ tasks:
       - task --list
 
   quick:
-    desc: Format, generate, lint, and test the project
+    desc: Format, lint, and test the project
     cmds:
       - task: fmt
       - task: sql:fmt
-      - task: sql:gen
       - task: rules
       - task: lint
       - task: sql:lint
