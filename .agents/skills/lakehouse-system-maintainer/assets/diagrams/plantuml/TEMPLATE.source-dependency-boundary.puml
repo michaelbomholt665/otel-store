@@ -1,0 +1,67 @@
+@startuml source-dependency-boundary
+' ---
+' tags: []
+' ---
+' # View record: replace before publication
+' - View ID / revision: template_view / 1.
+' - State / scope: target; replace scope.
+' - Purpose: replace question.
+' - Authority / baseline: link accepted decisions or inspected code evidence.
+' - Parent / children / related / counterpart: link relevant view sources, or none.
+' - Elements: link registry; reserve/reuse entity IDs.
+' - Evidence / limitations: supported claims, decision links and explicit gaps.
+' - Validation: link shared results; distinguish historical from current checks.
+' - Target departures / consumers / reconciliation: record disposition or none.
+' - Change history: revision/date, rationale, evidence and consumer impact.
+' ============================================================
+' Template: Source Dependency Boundaries
+' Scope: Source ownership groups
+' Orientation: Left to right; switch to top to bottom when crowded
+' Tool: PlantUML
+' Contract: ../../../references/diagram-contract.md
+' Layout when needed: ../diagram-authoring-reference.md#plantuml
+' ============================================================
+' USAGE
+'   System source owns its commented record; feature source links its owner document.
+'   Reuse registered architecture IDs; display IDs in labels or a legend.
+'   Replace example entities and relationships with supported contracts.
+'   Define edge direction and distinguish permission, prohibition, and composition exceptions.
+left to right direction
+skinparam {
+    BoxPadding 15
+    NodeSep 60
+    RankSep 50
+    Padding 10
+    ArrowThickness 1
+    RectangleBorderThickness 1
+}
+title Source Dependency Boundaries — <System Name> — <YYYY-MM-DD>
+
+package "mod_application\n<Application source>" as mod_application {
+    rectangle "cmp_composition\n<Composition owner>" as cmp_composition
+    rectangle "cmp_adapter\n<Transport adapter>" as cmp_adapter
+    rectangle "cmp_feature\n<Feature implementation>" as cmp_feature
+    rectangle "cmp_contracts\n<Shared contracts>" as cmp_contracts
+}
+rectangle "ext_provider\n<Restricted provider package>" as ext_provider
+rectangle "cmp_infra\n<Feature-local infrastructure>" as cmp_infra
+
+cmp_composition --> cmp_adapter : may construct / register
+cmp_composition --> cmp_feature : may construct / wire
+cmp_adapter --> cmp_contracts : may reference
+cmp_feature --> cmp_contracts : may reference
+cmp_feature --> cmp_infra : declared feature-local exception
+cmp_infra --> ext_provider : provider-package permission
+cmp_adapter -[#B22222,dashed]-> cmp_feature : prohibited reference
+
+legend bottom
+  template_view | TARGET | r1
+  Purpose: replace question.
+  Edges: replace edge meaning.
+  Limits: replace important unknowns.
+    Arrows: source reference from importer to referenced owner; never runtime calls.
+    Solid: permission. Red dashed with text: prohibition, not an existing dependency.
+    Packages: source ownership groups, not processes or deployment nodes.
+    State: example policy only; replace exceptions and boundaries from accepted rules.
+endlegend
+@enduml

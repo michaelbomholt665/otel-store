@@ -16,7 +16,7 @@ tasks:
   verify:
     desc: Verify checksums of downloaded modules
     cmds:
-      - go mod verify
+      - sh scripts/quiet.sh 1 go mod verify
 
   release:
     desc: Build the otel-store release binary

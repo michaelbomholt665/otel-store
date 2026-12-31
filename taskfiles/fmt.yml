@@ -23,11 +23,8 @@ tasks:
   check:
     desc: List Go files that are not formatted
     cmds:
+      # The three formatters often report the same file, so list each file once.
       - |
-        files=$(goimports -l . &&
+        sh scripts/quiet.sh list sh -c 'files=$(goimports -l . &&
           golines -m {{.MAX_LINE}} --base-formatter=gofumpt -l . &&
-          gofumpt -l .) || exit 1
-        if [ -n "$files" ]; then
-          printf '%s\n' "$files"
-          exit 1
-        fi
+          gofumpt -l .) && printf "%s\n" "$files" | sort -u'

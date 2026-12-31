@@ -1,0 +1,54 @@
+flowchart TD
+%% ---
+%% tags: []
+%% ---
+%% # View record: replace before publication
+%% - View ID / revision: template_view / 1.
+%% - State / scope: target; replace scope.
+%% - Purpose: replace question.
+%% - Authority / baseline: link accepted decisions or inspected code evidence.
+%% - Parent / children / related / counterpart: link relevant view sources, or none.
+%% - Elements: link registry; reserve/reuse entity IDs.
+%% - Evidence / limitations: supported claims, decision links and explicit gaps.
+%% - Validation: link shared results; distinguish historical from current checks.
+%% - Target departures / consumers / reconciliation: record disposition or none.
+%% - Change history: revision/date, rationale, evidence and consumer impact.
+%% ============================================================
+%% Template: Failure / Recovery Flow
+%% Scope: Single backend or component
+%% Tool: Mermaid
+%% Orientation: Top to bottom
+%% Contract: ../../../references/diagram-contract.md
+%% Layout when needed: ../diagram-authoring-reference.md#mermaid
+%% ============================================================
+%% USAGE
+%%   Replace branches with the actual retry, fallback, and terminal outcomes.
+%%   System source owns its commented record; feature source links its owner document.
+%%   Action/decision/state IDs are diagram-local; architectural entities use registry IDs.
+%% ============================================================
+
+START[Start or receive work]
+RUN[Run backend action]
+FAILED{Work failed?}
+RETRY{Retry allowed?}
+WAIT[Backoff and reschedule]
+FALLBACK{Fallback available?}
+USE_FALLBACK[Use fallback or compensation]
+SUCCESS[Success or graceful completion]
+DEAD[Dead-letter and alert]
+
+START --> RUN
+RUN --> FAILED
+FAILED -->|no| SUCCESS
+FAILED -->|yes| RETRY
+RETRY -->|yes| WAIT
+WAIT --> RUN
+RETRY -->|no| FALLBACK
+FALLBACK -->|yes| USE_FALLBACK
+USE_FALLBACK --> SUCCESS
+FALLBACK -->|no| DEAD
+
+INFO_BOARD["template_view | TARGET | r1<br/>
+Purpose: replace question<br/>
+Edges: replace meaning<br/>
+Limits: replace unknowns"]

@@ -1,0 +1,50 @@
+stateDiagram-v2
+%% ---
+%% tags: []
+%% ---
+%% # View record: replace before publication
+%% - View ID / revision: template_view / 1.
+%% - State / scope: target; replace scope.
+%% - Purpose: replace question.
+%% - Authority / baseline: link accepted decisions or inspected code evidence.
+%% - Parent / children / related / counterpart: link relevant view sources, or none.
+%% - Elements: link registry; reserve/reuse entity IDs.
+%% - Evidence / limitations: supported claims, decision links and explicit gaps.
+%% - Validation: link shared results; distinguish historical from current checks.
+%% - Target departures / consumers / reconciliation: record disposition or none.
+%% - Change history: revision/date, rationale, evidence and consumer impact.
+%% ============================================================
+%% Template: State Transition
+%% Scope: Single entity or component lifecycle
+%% Tool: Mermaid
+%% Orientation: Top to bottom (default)
+%% Contract: ../../../references/diagram-contract.md
+%% Layout when needed: ../diagram-authoring-reference.md#mermaid
+%% ============================================================
+%% USAGE
+%%   Replace states and transitions with the actual lifecycle and terminal states.
+%%   System source owns its commented record; feature source links its owner document.
+%%   Action/decision/state IDs are diagram-local; architectural entities use registry IDs.
+%% ============================================================
+
+[*] --> Received
+Received --> Validating
+Validating --> Rejected: invalid input
+Validating --> Ready: valid input
+Ready --> Running: trigger work
+Running --> Waiting: downstream pending
+Waiting --> Running: dependency ready
+Running --> Succeeded: result committed
+Running --> RetryableFailure: transient failure
+RetryableFailure --> Ready: retry scheduled
+RetryableFailure --> Failed: retries exhausted
+Rejected --> [*]
+Succeeded --> [*]
+Failed --> [*]
+
+note right of Received
+  template_view | TARGET | r1
+  Purpose: replace lifecycle question
+  Edges: transitions and triggers
+  Limits: replace unknowns
+end note

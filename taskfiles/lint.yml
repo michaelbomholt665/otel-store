@@ -13,17 +13,17 @@ tasks:
   golangci:
     desc: Run golangci-lint
     cmds:
-      - golangci-lint run --show-stats=false
+      - sh scripts/quiet.sh 1 golangci-lint run --show-stats=false --output.text.print-issued-lines=false
 
   staticcheck:
     desc: Run staticcheck with all its default checks
     cmds:
-      - staticcheck ./...
+      - sh scripts/quiet.sh 1 staticcheck ./...
 
   align:
     desc: Find structs that use less memory with another field order
     cmds:
-      - betteralign ./...
+      - sh scripts/quiet.sh 3 betteralign ./...
 
   align-fix:
     desc: Reorder the fields that lint:align reports

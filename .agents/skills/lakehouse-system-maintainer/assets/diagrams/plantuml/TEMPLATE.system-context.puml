@@ -1,0 +1,78 @@
+@startuml system-context
+' ---
+' tags: []
+' ---
+' # View record: replace before publication
+' - View ID / revision: template_view / 1.
+' - State / scope: target; replace scope.
+' - Purpose: replace question.
+' - Authority / baseline: link accepted decisions or inspected code evidence.
+' - Parent / children / related / counterpart: link relevant view sources, or none.
+' - Elements: link registry; reserve/reuse entity IDs.
+' - Evidence / limitations: supported claims, decision links and explicit gaps.
+' - Validation: link shared results; distinguish historical from current checks.
+' - Target departures / consumers / reconciliation: record disposition or none.
+' - Change history: revision/date, rationale, evidence and consumer impact.
+' ============================================================
+' Template:  System Context (C4 Level 1)
+' Scope:     System
+' Tool:      PlantUML
+' Orientation: default top to bottom; switch to left to right for compact docs
+' Contract: ../../../references/diagram-contract.md
+' Layout when needed: ../diagram-authoring-reference.md#plantuml
+' ============================================================
+' USAGE
+'   System source owns its commented record; feature source links its owner document.
+'   Reuse registered architecture IDs and display them in labels or a legend.
+'   Replace the example system, actors, and external relationships with supported ones.
+' ============================================================
+
+!include <C4/C4_Context.puml>
+
+' Default for broader contexts.
+top to bottom direction
+' For compact documentation views, replace with:
+' left to right direction
+
+skinparam {
+    ParticipantPadding  20
+    BoxPadding          10
+    NodeSep             50
+    RankSep             60
+    Padding             10
+}
+
+title System Context — <System Name> — <YYYY-MM-DD>
+
+' ── External Actors ──────────────────────────────────────────
+
+Person(actor_user, "actor_user\n<User Role>", "<What this actor does / why they interact>")
+
+' ── Internal System ──────────────────────────────────────────
+
+System(sys_core, "sys_core\n<System Name>", "<One-line responsibility statement>")
+
+' ── External Systems ─────────────────────────────────────────
+
+System_Ext(ext_01, "ext_01\n<External System 1>", "<What it provides or consumes>")
+
+System_Ext(ext_02, "ext_02\n<External System 2>", "<What it provides or consumes>")
+
+' ── Relations ────────────────────────────────────────────────
+' Label format:  <verb phrase> / <transport type>
+
+Rel(actor_user, sys_core,  "<action>",          "<protocol or UI>")
+Rel(sys_core,   ext_01,    "<action>",           "REST/HTTPS")
+Rel(ext_02,     sys_core,  "<pushes / provides>","REST/HTTPS")
+
+' ── Notes ────────────────────────────────────────────────────
+' Add notes only when a relation or element needs clarification
+' that cannot fit in the label.
+
+legend bottom
+  template_view | TARGET | r1
+  Purpose: replace question.
+  Edges: replace edge meaning.
+  Limits: replace important unknowns.
+endlegend
+@enduml

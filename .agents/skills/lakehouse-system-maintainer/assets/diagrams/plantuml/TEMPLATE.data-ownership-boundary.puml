@@ -1,0 +1,103 @@
+@startuml data-boundary
+' ---
+' tags: []
+' ---
+' # View record: replace before publication
+' - View ID / revision: template_view / 1.
+' - State / scope: target; replace scope.
+' - Purpose: replace question.
+' - Authority / baseline: link accepted decisions or inspected code evidence.
+' - Parent / children / related / counterpart: link relevant view sources, or none.
+' - Elements: link registry; reserve/reuse entity IDs.
+' - Evidence / limitations: supported claims, decision links and explicit gaps.
+' - Validation: link shared results; distinguish historical from current checks.
+' - Target departures / consumers / reconciliation: record disposition or none.
+' - Change history: revision/date, rationale, evidence and consumer impact.
+' ============================================================
+' Template:  Data Ownership / Storage Boundary
+' Scope:     System
+' Tool:      PlantUML
+' Orientation: default left to right; switch to top to bottom when crowded
+' Contract: ../../../references/diagram-contract.md
+' Layout when needed: ../diagram-authoring-reference.md#plantuml
+' ============================================================
+' USAGE
+'   System source owns its commented record; feature source links its owner document.
+'   Reuse registered architecture IDs and display them in labels or a legend.
+'   Record ownership independently from access paths using the shared contract.
+'   Show observed direct and mediated access; annotate rule violations and disposition.
+' ============================================================
+
+' Default for ownership-style diagrams.
+left to right direction
+' For taller or more crowded layouts, replace with:
+' top to bottom direction
+
+skinparam {
+    BoxPadding          15
+    NodeSep             60
+    RankSep             50
+    Padding             10
+    ArrowThickness      1
+    RectangleBorderThickness 1
+}
+
+skinparam rectangle {
+    BackgroundColor     #F5F5F5
+    BorderColor         #999999
+}
+
+skinparam database {
+    BackgroundColor     #DAE8FC
+    BorderColor         #6C8EBF
+}
+
+skinparam storage {
+    BackgroundColor     #D5E8D4
+    BorderColor         #82B366
+}
+
+title Data Ownership & Storage Boundary — <System Name> — <YYYY-MM-DD>
+
+' ── Backend ownership groups ─────────────────────────────────
+' Each rectangle = one backend's ownership boundary
+
+rectangle "be_01\n<Backend 1 Name>" as be_01 {
+
+    database  "store_db_01\n<Database Name>"   as store_db_01
+    storage   "store_parquet_01\n<Parquet Store>" as store_parquet_01
+
+}
+
+rectangle "be_02\n<Backend 2 Name>" as be_02 {
+
+    database  "store_db_02\n<Database Name>"   as store_db_02
+
+}
+
+rectangle "be_03\n<Backend 3 Name>" as be_03 {
+
+    storage   "store_parquet_02\n<Parquet Store>" as store_parquet_02
+
+}
+
+' ── Cross-backend access paths ───────────────────────────────
+' Example mediated access; add observed direct access separately, including departures.
+
+be_02 --> be_01 : reads via REST API
+be_03 --> be_02 : transfers via Arrow Flight
+
+' ── Legend ───────────────────────────────────────────────────
+
+rectangle "Legend" as legend {
+    database  "Database\n(relational / document)"  as leg_db
+    storage   "File Store\n(Parquet / object)"      as leg_fs
+}
+
+legend bottom
+  template_view | TARGET | r1
+  Purpose: replace question.
+  Edges: replace edge meaning.
+  Limits: replace important unknowns.
+endlegend
+@enduml

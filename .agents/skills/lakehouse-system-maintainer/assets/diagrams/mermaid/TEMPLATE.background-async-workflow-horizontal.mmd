@@ -1,0 +1,59 @@
+flowchart LR
+%% ---
+%% tags: []
+%% ---
+%% # View record: replace before publication
+%% - View ID / revision: template_view / 1.
+%% - State / scope: target; replace scope.
+%% - Purpose: replace question.
+%% - Authority / baseline: link accepted decisions or inspected code evidence.
+%% - Parent / children / related / counterpart: link relevant view sources, or none.
+%% - Elements: link registry; reserve/reuse entity IDs.
+%% - Evidence / limitations: supported claims, decision links and explicit gaps.
+%% - Validation: link shared results; distinguish historical from current checks.
+%% - Target departures / consumers / reconciliation: record disposition or none.
+%% - Change history: revision/date, rationale, evidence and consumer impact.
+%% ============================================================
+%% Template: Background / Async Workflow (Horizontal)
+%% Scope: Single backend
+%% Tool: Mermaid
+%% Orientation: Left to right
+%% Contract: ../../../references/diagram-contract.md
+%% Layout when needed: ../diagram-authoring-reference.md#mermaid
+%% ============================================================
+%% USAGE
+%%   Replace stages and branches; use the vertical variant when crowded.
+%%   System source owns its commented record; feature source links its owner document.
+%%   Action/decision/state IDs are diagram-local; architectural entities use registry IDs.
+%% ============================================================
+
+TRIGGER[Trigger timer queue or event]
+P1[Pre-check or prepare input]
+D1{Condition met?}
+P1_SKIP[Skip work and finish]
+P2[Run core async work]
+STORE1[Read from owned store]
+STORE2[Write to owned store]
+D2{Downstream handoff required?}
+DS[Call downstream backend]
+DONE[Done]
+ERROR[Retry dead-letter or alert]
+
+TRIGGER --> P1
+P1 --> D1
+D1 -->|yes| P2
+D1 -->|no| P1_SKIP
+P1_SKIP --> DONE
+P2 --> STORE1
+STORE1 -->|data| P2
+P2 --> STORE2
+P2 --> D2
+D2 -->|yes| DS
+D2 -->|no| DONE
+DS -->|success| DONE
+DS -->|failure| ERROR
+
+INFO_BOARD["template_view | TARGET | r1<br/>
+Purpose: replace question<br/>
+Edges: replace meaning<br/>
+Limits: replace unknowns"]

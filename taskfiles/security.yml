@@ -12,14 +12,14 @@ tasks:
   code:
     desc: Scan the source code with gosec and opengrep
     cmds:
-      - gosec -quiet ./...
-      - opengrep scan --config p/golang --error --quiet .
+      - sh scripts/quiet.sh 1 gosec -quiet ./...
+      - sh scripts/quiet.sh 1 opengrep scan --config p/golang --error --quiet .
 
   deps:
     desc: Check dependencies for known vulnerabilities with govulncheck and osv-scanner
     cmds:
-      - govulncheck ./...
-      - osv-scanner scan source --lockfile go.mod
+      - sh scripts/quiet.sh 3 govulncheck ./...
+      - sh scripts/quiet.sh 1 osv-scanner scan source --lockfile go.mod
 
   deps-changed:
     desc: Run security:deps only when go.mod or go.sum changed since the last pass

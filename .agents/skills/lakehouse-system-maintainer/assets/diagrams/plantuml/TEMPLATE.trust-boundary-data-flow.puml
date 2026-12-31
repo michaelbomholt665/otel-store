@@ -1,0 +1,70 @@
+@startuml trust-boundary-data-flow
+' ---
+' tags: []
+' ---
+' # View record: replace before publication
+' - View ID / revision: template_view / 1.
+' - State / scope: target; replace scope.
+' - Purpose: replace question.
+' - Authority / baseline: link accepted decisions or inspected code evidence.
+' - Parent / children / related / counterpart: link relevant view sources, or none.
+' - Elements: link registry; reserve/reuse entity IDs.
+' - Evidence / limitations: supported claims, decision links and explicit gaps.
+' - Validation: link shared results; distinguish historical from current checks.
+' - Target departures / consumers / reconciliation: record disposition or none.
+' - Change history: revision/date, rationale, evidence and consumer impact.
+' ============================================================
+' Template: Trust Boundaries & Data Flow
+' Scope: System / component security boundaries
+' Orientation: Left to right; switch to top to bottom when crowded
+' Tool: PlantUML
+' Contract: ../../../references/diagram-contract.md
+' Layout when needed: ../diagram-authoring-reference.md#plantuml
+' ============================================================
+' USAGE
+'   System source owns its commented record; feature source links its owner document.
+'   Reuse registered architecture IDs; display IDs in labels or a legend.
+'   Replace example entities and relationships with supported contracts.
+'   Label transferred data and protection owners; do not invent authentication acquisition.
+left to right direction
+skinparam {
+    BoxPadding 15
+    NodeSep 60
+    RankSep 50
+    Padding 10
+    ArrowThickness 1
+    RectangleBorderThickness 1
+}
+title Trust Boundaries & Data Flow — <System Name> — <YYYY-MM-DD>
+
+rectangle "ext_input\n<Untrusted source>" as ext_input
+rectangle "ext_output\n<Public recipient>" as ext_output
+package "boundary_application: <Application boundary>" {
+    rectangle "cmp_validation\n<Input validation owner>" as cmp_validation
+    rectangle "cmp_operation\n<Authorized operation owner>" as cmp_operation
+    rectangle "cmp_projection\n<Public output mapper>" as cmp_projection
+    rectangle "cmp_sanitizer\n<Diagnostic sanitizer>" as cmp_sanitizer
+    queue "cmp_delivery\n<Sanitized delivery boundary>" as cmp_delivery
+}
+rectangle "ext_protected_store\n<Protected reference resolver>" as ext_protected_store
+
+ext_input --> cmp_validation : untrusted operands / references
+cmp_validation --> cmp_operation : validated input; authorization still required
+cmp_operation --> ext_protected_store : resolve protected reference
+ext_protected_store --> cmp_operation : protected material; confined to declared owner
+cmp_operation --> cmp_projection : internal outcome; may contain diagnostic detail
+cmp_projection --> ext_output : approved public fields only
+cmp_operation --> cmp_sanitizer : internal diagnostic candidate
+cmp_sanitizer --> cmp_delivery : sanitized bounded payload only
+
+legend bottom
+  template_view | TARGET | r1
+  Purpose: replace question.
+  Edges: replace edge meaning.
+  Limits: replace important unknowns.
+    Arrows: labeled data transfer, not import permissions or ownership claims.
+    Groups: trust / disclosure boundaries, not process placement.
+    Only explicitly approved public data crosses the output boundary.
+    Authentication sourcing, validation, and sanitization require their own evidence.
+endlegend
+@enduml

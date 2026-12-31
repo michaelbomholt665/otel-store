@@ -1,0 +1,54 @@
+sequenceDiagram
+%% ---
+%% tags: []
+%% ---
+%% # View record: replace before publication
+%% - View ID / revision: template_view / 1.
+%% - State / scope: target; replace scope.
+%% - Purpose: replace question.
+%% - Authority / baseline: link accepted decisions or inspected code evidence.
+%% - Parent / children / related / counterpart: link relevant view sources, or none.
+%% - Elements: link registry; reserve/reuse entity IDs.
+%% - Evidence / limitations: supported claims, decision links and explicit gaps.
+%% - Validation: link shared results; distinguish historical from current checks.
+%% - Target departures / consumers / reconciliation: record disposition or none.
+%% - Change history: revision/date, rationale, evidence and consumer impact.
+%% ============================================================
+%% Template: Concurrent Resource Lifecycle
+%% Scope: One owner and direct collaborators
+%% Orientation: Time top to bottom; participants left to right
+%% Tool: Mermaid
+%% Contract: ../../../references/diagram-contract.md
+%% Layout when needed: ../diagram-authoring-reference.md#mermaid
+%% ============================================================
+%% USAGE
+%%   System source owns its commented record; feature source links its owner document.
+%%   Reuse registered architecture IDs; display IDs in labels or a legend.
+%%   Replace example entities and relationships with supported contracts.
+%%   Action/state IDs are local; show cancellation, completion, and release as distinct events.
+
+autonumber
+participant cmp_owner as cmp_owner: Request / resource owner
+participant cmp_worker as cmp_worker: Async worker
+participant cmp_resource as cmp_resource: Owned resource
+participant cmp_publisher as cmp_publisher: State publisher
+    Note over cmp_owner: template_view | TARGET | r1
+    Note over cmp_owner: Purpose: replace question
+    Note over cmp_owner: Edges: calls and returns
+    Note over cmp_owner: Limits: replace unknowns
+
+cmp_owner->>cmp_worker: Start work with request identity and cancellation
+cmp_worker->>cmp_resource: Acquire / use within declared lifetime
+opt Supersession or shutdown while work is active
+    cmp_owner->>cmp_owner: Retire request identity / close admission
+    cmp_owner->>cmp_worker: Request cancellation (completion not implied)
+end
+cmp_worker-->>cmp_owner: Observed completion / cancellation / failure
+alt Request is still current and owner is live
+    cmp_owner->>cmp_publisher: Publish through required synchronization boundary
+else Request is retired or owner is closing
+    cmp_owner->>cmp_owner: Reject late publication
+end
+cmp_owner->>cmp_owner: Observe all owned tasks under declared shutdown bound
+cmp_owner->>cmp_resource: Release owned resource after dependent use ends
+Note over cmp_owner,cmp_resource: Borrowed resources retain their owner, cancellation/disposal proves no rollback

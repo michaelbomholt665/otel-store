@@ -1,0 +1,60 @@
+sequenceDiagram
+%% ---
+%% tags: []
+%% ---
+%% # View record: replace before publication
+%% - View ID / revision: template_view / 1.
+%% - State / scope: target; replace scope.
+%% - Purpose: replace question.
+%% - Authority / baseline: link accepted decisions or inspected code evidence.
+%% - Parent / children / related / counterpart: link relevant view sources, or none.
+%% - Elements: link registry; reserve/reuse entity IDs.
+%% - Evidence / limitations: supported claims, decision links and explicit gaps.
+%% - Validation: link shared results; distinguish historical from current checks.
+%% - Target departures / consumers / reconciliation: record disposition or none.
+%% - Change history: revision/date, rationale, evidence and consumer impact.
+%% ============================================================
+%% Template: Primary Runtime Workflow (Sequence)
+%% Scope: Single backend
+%% Tool: Mermaid
+%% Orientation: Time top to bottom; participants left to right
+%% Contract: ../../../references/diagram-contract.md
+%% Layout when needed: ../diagram-authoring-reference.md#mermaid
+%% ============================================================
+%% USAGE
+%%   Replace participant labels and messages with the primary request path.
+%%   System source owns its commented record; feature source links its owner document.
+%%   Replace participant aliases with registry IDs; display IDs in labels or a legend.
+%% ============================================================
+
+autonumber
+participant actor_user as actor_user: Upstream caller
+participant be_backend_api as be_backend_api: Backend API entry
+participant be_backend_svc as be_backend_svc: Core service
+participant be_backend_repo as be_backend_repo: Repository or store adapter
+participant ext_backend_downstream as ext_backend_downstream: Downstream backend or external
+    Note over actor_user: template_view | TARGET | r1
+    Note over actor_user: Purpose: replace question
+    Note over actor_user: Edges: calls and returns
+    Note over actor_user: Limits: replace unknowns
+actor_user->>be_backend_api: send request
+activate be_backend_api
+be_backend_api->>be_backend_api: validate input
+be_backend_api->>be_backend_svc: dispatch backend action
+activate be_backend_svc
+be_backend_svc->>be_backend_repo: read or write owned data
+activate be_backend_repo
+be_backend_repo-->>be_backend_svc: return data or status
+deactivate be_backend_repo
+alt downstream call required
+    be_backend_svc->>ext_backend_downstream: call downstream backend
+    activate ext_backend_downstream
+    ext_backend_downstream-->>be_backend_svc: downstream result
+    deactivate ext_backend_downstream
+else no downstream call
+    Note over be_backend_svc: continue without downstream step
+end
+be_backend_svc-->>be_backend_api: response payload or status
+deactivate be_backend_svc
+be_backend_api-->>actor_user: final response
+deactivate be_backend_api

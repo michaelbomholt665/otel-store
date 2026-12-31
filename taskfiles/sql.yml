@@ -11,7 +11,7 @@ tasks:
     cmds:
       - |
         if [ -n "$(find {{.DATABASE}}/migrations {{.DATABASE}}/queries -name '*.sql' -print -quit)" ]; then
-          sqlfluff format {{.DATABASE}}/migrations {{.DATABASE}}/queries
+          sh scripts/quiet.sh 1 sqlfluff format {{.DATABASE}}/migrations {{.DATABASE}}/queries
         fi
 
   gen:
@@ -19,7 +19,7 @@ tasks:
     cmds:
       - |
         if [ -n "$(find {{.DATABASE}}/queries -name '*.sql' -print -quit)" ]; then
-          sqlc generate
+          sh scripts/quiet.sh none sqlc generate
         fi
 
   lint:
@@ -27,9 +27,9 @@ tasks:
     cmds:
       - |
         if [ -n "$(find {{.DATABASE}}/migrations {{.DATABASE}}/queries -name '*.sql' -print -quit)" ]; then
-          sqlfluff lint {{.DATABASE}}/migrations {{.DATABASE}}/queries
+          sh scripts/quiet.sh 1 sqlfluff lint {{.DATABASE}}/migrations {{.DATABASE}}/queries
         fi
       - |
         if [ -n "$(find {{.DATABASE}}/queries -name '*.sql' -print -quit)" ]; then
-          sqlc diff
+          sh scripts/quiet.sh 1 sqlc diff
         fi

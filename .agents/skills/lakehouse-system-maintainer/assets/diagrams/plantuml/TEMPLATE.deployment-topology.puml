@@ -1,0 +1,109 @@
+@startuml deployment-topology
+' ---
+' tags: []
+' ---
+' # View record: replace before publication
+' - View ID / revision: template_view / 1.
+' - State / scope: target; replace scope.
+' - Purpose: replace question.
+' - Authority / baseline: link accepted decisions or inspected code evidence.
+' - Parent / children / related / counterpart: link relevant view sources, or none.
+' - Elements: link registry; reserve/reuse entity IDs.
+' - Evidence / limitations: supported claims, decision links and explicit gaps.
+' - Validation: link shared results; distinguish historical from current checks.
+' - Target departures / consumers / reconciliation: record disposition or none.
+' - Change history: revision/date, rationale, evidence and consumer impact.
+' ============================================================
+' Template:  Deployment / Runtime Topology
+' Scope:     System
+' Tool:      PlantUML
+' Orientation: default top to bottom; switch to left to right for compact views
+' Contract: ../../../references/diagram-contract.md
+' Layout when needed: ../diagram-authoring-reference.md#plantuml
+' ============================================================
+' USAGE
+'   System source owns its commented record; feature source links its owner document.
+'   Reuse registered architecture IDs and display them in labels or a legend.
+'   Register depicted instances separately from their logical entities.
+'   Record instance-to-logical-entity mappings in the registry; nodes describe placement.
+' ============================================================
+
+!include <C4/C4_Deployment.puml>
+
+' Default for larger deployment topologies.
+top to bottom direction
+' For compact documentation views, replace with:
+' left to right direction
+
+skinparam {
+    ParticipantPadding  20
+    BoxPadding          15
+    NodeSep             60
+    RankSep             70
+    Padding             10
+}
+
+title Deployment Topology — <System Name> — <YYYY-MM-DD>
+
+' ── Zone: Public / Edge ───────────────────────────────────────
+' Examples: CDN, load balancer, API gateway, external DNS
+
+Deployment_Node(dep_edge, "dep_edge\n<Edge Zone>", "<CDN / Load Balancer / Gateway>") {
+
+    Container(inst_edge_gateway, "inst_edge_gateway\n<API Gateway>", "<Runtime>", "<Responsibility>")
+
+}
+
+' ── Zone: Application Tier ───────────────────────────────────
+' Examples: compute cluster, Kubernetes namespace, VM group
+
+Deployment_Node(dep_app, "dep_app\n<Application Zone>", "<Cloud Region / Cluster / Namespace>") {
+
+    Deployment_Node(dep_app_node_01, "dep_app_node_01\n<Host or Node 1>", "<VM / Pod / Container Instance>") {
+        Container(inst_app_svc_01, "inst_app_svc_01\n<Service 1 Name>", "<Language/Runtime>", "<Responsibility>")
+    }
+
+    Deployment_Node(dep_app_node_02, "dep_app_node_02\n<Host or Node 2>", "<VM / Pod / Container Instance>") {
+        Container(inst_app_svc_02, "inst_app_svc_02\n<Service 2 Name>", "<Language/Runtime>", "<Responsibility>")
+    }
+
+}
+
+' ── Zone: Data Tier ──────────────────────────────────────────
+' Examples: managed database, object store, message broker
+
+Deployment_Node(dep_data, "dep_data\n<Data Zone>", "<Managed Service / Private Subnet>") {
+
+    ContainerDb(inst_data_db_01, "inst_data_db_01\n<Database Name>", "<Engine>",
+        "Owned by <Service Name>")
+
+    ContainerDb(inst_data_store_01, "inst_data_store_01\n<File / Object Store>", "Parquet / S3",
+        "Owned by <Service Name>")
+
+}
+
+' ── External Systems ──────────────────────────────────────────
+
+System_Ext(ext_01, "ext_01\n<External System>", "<What it provides or consumes>")
+
+' ── Relations ─────────────────────────────────────────────────
+' Replace transport examples with the actual protocols.
+' Arrow Flight = columnar transport; label as "Arrow Flight" not "gRPC"
+
+Rel(inst_edge_gateway,  inst_app_svc_01,  "<action>",          "REST/HTTPS")
+
+Rel(inst_app_svc_01,    inst_app_svc_02,  "<action>",          "gRPC")
+
+Rel(inst_app_svc_02,    inst_data_db_01,  "reads / writes",    "SQL / TLS")
+
+Rel(inst_app_svc_01,    inst_data_store_01, "reads / writes",  "Arrow Flight")
+
+Rel(inst_app_svc_01,    ext_01,          "<action>",          "REST/HTTPS")
+
+legend bottom
+  template_view | TARGET | r1
+  Purpose: replace question.
+  Edges: replace edge meaning.
+  Limits: replace important unknowns.
+endlegend
+@enduml

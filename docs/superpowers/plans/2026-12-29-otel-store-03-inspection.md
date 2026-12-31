@@ -44,7 +44,7 @@ Test blocks specify assertions inside the named Go tests. Bind results from the 
 - Consumes: Plan 1 Traces and Spans with one lookahead row; Plan 2 Handler.
 - Produces: `server.readPage(ctx context.Context, db *sql.DB, id string, q url.Values, now time.Time) (Page, error)`; `server.Page{Traces []database.Summary; Spans []Span; Next string}`; `server.Span{database.Detail; OTLP json.RawMessage}`.
 
-- [ ] **Step 1: Write the failing tests.** Seed 101 traces inside one hour and a child with missing parent. Use httptest through Handler. Follow next after moving the clock; include a span at the exclusive upper bound.
+- [x] **Step 1: Write the failing tests.** Seed 101 traces inside one hour and a child with missing parent. Use httptest through Handler. Follow next after moving the clock; include a span at the exclusive upper bound.
 
 ```go
 // TestListWindow (R1): default, continuation, explicit limit=100
@@ -55,13 +55,13 @@ if code!=400 { t.Fatal(code) }
 if len(p.Spans)!=1 || p.Spans[0].ParentID!=missing || p.Next=="" || !json.Valid(p.Spans[0].OTLP) { t.Fatal(p) }
 ```
 
-- [ ] **Step 2: Run** `go test -count=1 ./internal/tests/server`. Expect FAIL: missing server.Page.
-- [ ] **Step 3:** Register GET /api/traces and GET /api/traces/{trace_id} in Handler. Validate 32 nonzero hex digits and normalize lowercase. Use 404 for unknown traces, 400 for bad parameters and 500 for internal errors. Return JSON error objects with key error.
-- [ ] **Step 4:** Implement readPage in query.go. Accept service, from, to, error=true|false on lists and limit, cursor on both. Use UTC RFC3339Nano Z, to=now and from=to−1h by default. Require 0 ≤ from < to in representable Unix nanoseconds. Reject duplicates and unknown keys.
-- [ ] **Step 5:** Encode cursor as raw URL-safe base64 JSON of start_ns and id. Validate both keys against the route and expected ID width. Trim the lookahead row. Set next to the encoded query string with normalized filters, fixed bounds, limit and cursor from the last returned row. Omit next on final pages.
-- [ ] **Step 6:** Define Page and Span in page.go. Use lower snake_case JSON tags on exported fields, including Plan 1 Summary and Detail in `internal/database/query.go` (modify). Hide Payload. Return only traces or spans as an array, even when empty. Use a route-specific response struct rather than omitempty on empty slices. Decode stored envelopes with proto.Unmarshal and expose protojson as otlp, using hex span/link IDs and numeric enums. Keep nanoseconds exact.
-- [ ] **Step 7: Run** `go test -count=1 ./internal/tests/server`. Expect PASS for all listed tests.
-- [ ] **Step 8: Commit** the listed paths with `git commit -m "Expose filtered trace and span pages"` after staging them with `git add`.
+- [x] **Step 2: Run** `go test -count=1 ./internal/tests/server`. Expect FAIL: missing server.Page.
+- [x] **Step 3:** Register GET /api/traces and GET /api/traces/{trace_id} in Handler. Validate 32 nonzero hex digits and normalize lowercase. Use 404 for unknown traces, 400 for bad parameters and 500 for internal errors. Return JSON error objects with key error.
+- [x] **Step 4:** Implement readPage in query.go. Accept service, from, to, error=true|false on lists and limit, cursor on both. Use UTC RFC3339Nano Z, to=now and from=to−1h by default. Require 0 ≤ from < to in representable Unix nanoseconds. Reject duplicates and unknown keys.
+- [x] **Step 5:** Encode cursor as raw URL-safe base64 JSON of start_ns and id. Validate both keys against the route and expected ID width. Trim the lookahead row. Set next to the encoded query string with normalized filters, fixed bounds, limit and cursor from the last returned row. Omit next on final pages.
+- [x] **Step 6:** Define Page and Span in page.go. Use lower snake_case JSON tags on exported fields, including Plan 1 Summary and Detail in `internal/database/query.go` (modify). Hide Payload. Return only traces or spans as an array, even when empty. Use a route-specific response struct rather than omitempty on empty slices. Decode stored envelopes with proto.Unmarshal and expose protojson as otlp, using hex span/link IDs and numeric enums. Keep nanoseconds exact.
+- [x] **Step 7: Run** `go test -count=1 ./internal/tests/server`. Expect PASS for all listed tests.
+- [x] **Step 8: Commit** the listed paths with `git commit -m "Expose filtered trace and span pages"` after staging them with `git add`.
 
 ### Task 2: Render the trace browser
 
@@ -73,7 +73,7 @@ if len(p.Spans)!=1 || p.Spans[0].ParentID!=missing || p.Next=="" || !json.Valid(
 - Consumes: Task 1 readPage and Page.
 - Produces: `server.browser(db *sql.DB) http.HandlerFunc` for GET /{$} and GET /traces/{trace_id}.
 
-- [ ] **Step 1: Write the failing tests.** Render both routes with a checkout span, missing parent and attribute `<script>alert(1)</script>`. Follow a filtered next link.
+- [x] **Step 1: Write the failing tests.** Render both routes with a checkout span, missing parent and attribute `<script>alert(1)</script>`. Follow a filtered next link.
 
 ```go
 // TestBrowser (R3,R4): check visible fields and escaped attribute
@@ -85,12 +85,12 @@ if strings.Contains(detail,"<script>") || !strings.Contains(list,"/traces/"+id) 
 if gotService!="checkout" || gotID!=apiSecondID { t.Fatal(gotService,gotID) }
 ```
 
-- [ ] **Step 2: Run** `go test -count=1 ./internal/tests/server -run TestBrowser`. Expect FAIL: GET / returns 404.
-- [ ] **Step 3:** Register browser behind the existing Host check. Use readPage with PathValue("trace_id") and the same error codes. Parse embedded html/template files once.
-- [ ] **Step 4:** Render a labeled GET form for service, from, to and tri-state error. Show UTC start, services, span count, error and linked trace ID. Preserve filter values and link Next using the same path.
-- [ ] **Step 5:** Render every returned span with UTC start, service, name, duration, status, parent and pretty-printed OTLP attributes. Pass unescaped text to html/template, never trusted HTML. Include the next link.
-- [ ] **Step 6: Run** `go test -count=1 ./internal/tests/server -run TestBrowser`. Expect PASS for all listed tests.
-- [ ] **Step 7: Commit** the listed paths with `git commit -m "Render trace lists and details safely"` after staging them with `git add`.
+- [x] **Step 2: Run** `go test -count=1 ./internal/tests/server -run TestBrowser`. Expect FAIL: GET / returns 404.
+- [x] **Step 3:** Register browser behind the existing Host check. Use readPage with PathValue("trace_id") and the same error codes. Parse embedded html/template files once.
+- [x] **Step 4:** Render a labeled GET form for service, from, to and tri-state error. Show UTC start, services, span count, error and linked trace ID. Preserve filter values and link Next using the same path.
+- [x] **Step 5:** Render every returned span with UTC start, service, name, duration, status, parent and pretty-printed OTLP attributes. Pass unescaped text to html/template, never trusted HTML. Include the next link.
+- [x] **Step 6: Run** `go test -count=1 ./internal/tests/server -run TestBrowser`. Expect PASS for all listed tests.
+- [x] **Step 7: Commit** the listed paths with `git commit -m "Render trace lists and details safely"` after staging them with `git add`.
 
 ### Task 3: Query through Cobra and verify restart
 
@@ -102,7 +102,7 @@ if gotService!="checkout" || gotID!=apiSecondID { t.Fatal(gotService,gotID) }
 - Consumes: Plan 2 Runtime and Execute, Task 1 JSON wire contract, Plan 2 TestServeSDK fixture.
 - Produces: `cli.newQuery(format *string) *cobra.Command` and `cli.runQuery(ctx context.Context, client *http.Client, endpoint, format string, out io.Writer) error`.
 
-- [ ] **Step 1: Write the failing tests.** Use a loopback test server for two rows. Test flags before and after query. Restart the real SDK fixture on the same file and query while the server owns it.
+- [x] **Step 1: Write the failing tests.** Use a loopback test server for two rows. Test flags before and after query. Restart the real SDK fixture on the same file and query while the server owns it.
 
 ```go
 // TestQueryModes: default/--user, --ai, --ai --fmt=json and bare --fmt
@@ -116,11 +116,11 @@ for _, body:=range []string{apiList,apiDetail,htmlList,htmlDetail,cliList,cliDet
 }
 ```
 
-- [ ] **Step 2: Run** `go test -count=1 ./internal/tests/cli`. Expect FAIL: unknown command query.
-- [ ] **Step 3:** Register newQuery(&format) in Execute. Build the loopback URL from Runtime and optional --port. Map --service, --from, --to, --error, --limit and --cursor to the API. For --trace-id use the detail route and reject list-only filters. Validate IDs before constructing URLs.
-- [ ] **Step 4:** Implement runQuery in query.go with a 30-second client and no redirects. Check HTTP status and decode one complete page before writing. Retain raw JSON records for automation. Propagate transport, decoding and writer errors.
-- [ ] **Step 5:** Print one page document for json or one row per line for ndjson. Include next on the last NDJSON record when present. For text show browser columns, attributes and continuation parameters. Print the trace ID on detail views, including the HTML heading from Task 2.
-- [ ] **Step 6:** Document query examples, JSON fields, pagination, time bounds and output modes in README.md. Explain how to continue with the same filters and fixed bounds.
-- [ ] **Step 7:** Run `go version && go build ./... && go test -count=1 ./...`. Expect Go 1.26 or later, exit 0 and no failing packages.
-- [ ] **Step 8: Run** `go test -count=1 ./internal/tests/cli`. Expect PASS for all listed tests.
-- [ ] **Step 9: Commit** the listed paths with `git commit -m "Inspect persisted traces through the query command"` after staging them with `git add`.
+- [x] **Step 2: Run** `go test -count=1 ./internal/tests/cli`. Expect FAIL: unknown command query.
+- [x] **Step 3:** Register newQuery(&format) in Execute. Build the loopback URL from Runtime and optional --port. Map --service, --from, --to, --error, --limit and --cursor to the API. For --trace-id use the detail route and reject list-only filters. Validate IDs before constructing URLs.
+- [x] **Step 4:** Implement runQuery in query.go with a 30-second client and no redirects. Check HTTP status and decode one complete page before writing. Retain raw JSON records for automation. Propagate transport, decoding and writer errors.
+- [x] **Step 5:** Print one page document for json or one row per line for ndjson. Include next on the last NDJSON record when present. For text show browser columns, attributes and continuation parameters. Print the trace ID on detail views, including the HTML heading from Task 2.
+- [x] **Step 6:** Document query examples, JSON fields, pagination, time bounds and output modes in README.md. Explain how to continue with the same filters and fixed bounds.
+- [x] **Step 7:** Run `go version && go build ./... && go test -count=1 ./...`. Expect Go 1.26 or later, exit 0 and no failing packages.
+- [x] **Step 8: Run** `go test -count=1 ./internal/tests/cli`. Expect PASS for all listed tests.
+- [x] **Step 9: Commit** the listed paths with `git commit -m "Inspect persisted traces through the query command"` after staging them with `git add`.

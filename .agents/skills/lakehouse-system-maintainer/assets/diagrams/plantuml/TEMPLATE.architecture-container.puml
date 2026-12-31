@@ -1,0 +1,93 @@
+@startuml architecture-container
+' ---
+' tags: []
+' ---
+' # View record: replace before publication
+' - View ID / revision: template_view / 1.
+' - State / scope: target; replace scope.
+' - Purpose: replace question.
+' - Authority / baseline: link accepted decisions or inspected code evidence.
+' - Parent / children / related / counterpart: link relevant view sources, or none.
+' - Elements: link registry; reserve/reuse entity IDs.
+' - Evidence / limitations: supported claims, decision links and explicit gaps.
+' - Validation: link shared results; distinguish historical from current checks.
+' - Target departures / consumers / reconciliation: record disposition or none.
+' - Change history: revision/date, rationale, evidence and consumer impact.
+' ============================================================
+' Template:  Architecture / Container (C4 Level 2)
+' Scope:     System
+' Tool:      PlantUML
+' Orientation: default top to bottom; switch to left to right for compact docs
+' Contract: ../../../references/diagram-contract.md
+' Layout when needed: ../diagram-authoring-reference.md#plantuml
+' ============================================================
+' USAGE
+'   System source owns its commented record; feature source links its owner document.
+'   Reuse registered architecture IDs and display them in labels or a legend.
+'   Replace the example containers, stores, and transports with supported relationships.
+' ============================================================
+
+!include <C4/C4_Container.puml>
+
+' Default for larger topologies.
+top to bottom direction
+' For compact documentation views, replace with:
+' left to right direction
+
+skinparam {
+    ParticipantPadding  20
+    BoxPadding          10
+    NodeSep             60
+    RankSep             70
+    Padding             10
+}
+
+title Architecture (Container View) — <System Name> — <YYYY-MM-DD>
+
+' ── External Actors ──────────────────────────────────────────
+
+Person(actor_user, "actor_user\n<User Role>", "<Brief description>")
+
+' ── System Boundary ──────────────────────────────────────────
+
+System_Boundary(sys_boundary, "sys_boundary\n<System Name>") {
+
+    Container(sys_backend_01, "sys_backend_01\n<Backend 1 Name>", "<Language/Runtime>", "<Responsibility>")
+
+    Container(sys_backend_02, "sys_backend_02\n<Backend 2 Name>", "<Language/Runtime>", "<Responsibility>")
+
+    Container(sys_backend_03, "sys_backend_03\n<Backend 3 Name>", "<Language/Runtime>", "<Responsibility>")
+
+    ' Example file-based storage; establish actual ownership and sharing from evidence.
+    ContainerDb(store_parquet_01, "store_parquet_01\n<Parquet Store Name>", "Parquet / File", "Owned by <Backend Name>")
+
+    ' Example database; establish actual ownership and access paths from evidence.
+    ContainerDb(store_db_01, "store_db_01\n<Database Name>", "<Engine>", "Accessed via <Backend Name> API")
+
+}
+
+' ── External Systems ─────────────────────────────────────────
+
+System_Ext(ext_01, "ext_01\n<External System>", "<What it provides>")
+
+' ── Relations ────────────────────────────────────────────────
+' Replace transport examples with the actual protocols.
+' Arrow Flight = columnar transport, label as "Arrow Flight" not "gRPC"
+
+Rel(actor_user,       sys_backend_01, "<action>",             "<protocol>")
+
+Rel(sys_backend_01,   sys_backend_02, "<action>",             "gRPC")
+
+Rel(sys_backend_02,   sys_backend_03, "<action>",             "Arrow Flight")
+
+Rel(sys_backend_03,   store_parquet_01, "reads / writes",     "file I/O (owned)")
+
+Rel(sys_backend_01,   ext_01,           "<action>",           "REST/HTTPS")
+
+legend bottom
+  template_view | TARGET | r1
+  Purpose: replace question.
+  Edges: replace edge meaning.
+  Limits: replace important unknowns.
+endlegend
+@enduml

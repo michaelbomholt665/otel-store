@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(/assets/migrations/docstore/001_init.sql)",
+      "Edit(/assets/migrations/docstore/002_search_audit.sql)",
+      "Edit(/assets/migrations/docstore/003_chunk_fts.sql)",
+      "Edit(/assets/migrations/docstore/004_backfill_chunk_fts.sql)",
+      "Edit(/assets/migrations/snapshot/001_init.sql)",
+      "Edit(/assets/migrations/snapshot/002_complexity.sql)",
+      "Edit(/assets/migrations/snapshot/003_branch_state.sql)"
+    ]
+  }
+}

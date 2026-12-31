@@ -1,0 +1,97 @@
+@startuml component-topology
+' ---
+' tags: []
+' ---
+' # View record: replace before publication
+' - View ID / revision: template_view / 1.
+' - State / scope: target; replace scope.
+' - Purpose: replace question.
+' - Authority / baseline: link accepted decisions or inspected code evidence.
+' - Parent / children / related / counterpart: link relevant view sources, or none.
+' - Elements: link registry; reserve/reuse entity IDs.
+' - Evidence / limitations: supported claims, decision links and explicit gaps.
+' - Validation: link shared results; distinguish historical from current checks.
+' - Target departures / consumers / reconciliation: record disposition or none.
+' - Change history: revision/date, rationale, evidence and consumer impact.
+' ============================================================
+' Template:  Component / Integration Topology (C4 Level 3)
+' Scope:     Single backend
+' Tool:      PlantUML
+' Orientation: default top to bottom; switch to left to right for compact docs
+' Contract: ../../../references/diagram-contract.md
+' Layout when needed: ../diagram-authoring-reference.md#plantuml
+' ============================================================
+' USAGE
+'   System source owns its commented record; feature source links its owner document.
+'   Reuse registered architecture IDs and display them in labels or a legend.
+'   Show the selected container’s components and direct collaborators.
+' ============================================================
+
+!include <C4/C4_Component.puml>
+
+' Default for larger component topologies.
+top to bottom direction
+' For compact documentation views, replace with:
+' left to right direction
+
+skinparam {
+    ParticipantPadding  20
+    BoxPadding          10
+    NodeSep             55
+    RankSep             65
+    Padding             10
+}
+
+title Component Topology — <Backend Name> — <YYYY-MM-DD>
+
+' ── External callers (outside this backend) ──────────────────
+
+Person(actor_user,        "actor_user\n<User Role>",         "<Brief description>")
+System_Ext(ext_backend_upstream, "ext_backend_upstream\n<Upstream Backend>", "Calls into this backend")
+
+' ── This Backend Boundary ────────────────────────────────────
+
+' Replace example aliases with registered IDs, mapping aliases in the owner if needed.
+
+Container_Boundary(be_boundary, "be_boundary\n<Backend Name>") {
+
+    Component(be_backend_api,       "be_backend_api\n<API / Entry Component>",  "<Lang>", "<Responsibility>")
+
+    Component(be_backend_svc,       "be_backend_svc\n<Core Service Component>", "<Lang>", "<Responsibility>")
+
+    Component(be_backend_worker,    "be_backend_worker\n<Worker / Scheduler>",     "<Lang>", "<Responsibility>")
+
+    Component(be_backend_repo,      "be_backend_repo\n<Repository / Store Adapter>", "<Lang>", "<Responsibility>")
+
+}
+
+' ── Storage owned by this backend ────────────────────────────
+
+ContainerDb(store_parquet_01, "store_parquet_01\n<Parquet Store>",  "Parquet / File", "Owned by this backend")
+ContainerDb(store_db_01,      "store_db_01\n<Database>",       "<Engine>",       "Owned by this backend")
+
+' ── Downstream backends / external systems ───────────────────
+
+System_Ext(ext_backend_downstream, "ext_backend_downstream\n<Downstream Backend>", "Receives calls from this backend")
+
+' ── Relations ────────────────────────────────────────────────
+
+Rel(actor_user,              be_backend_api,    "<action>",            "<protocol>")
+Rel(ext_backend_upstream,    be_backend_api,    "<action>",            "gRPC")
+
+Rel(be_backend_api,        be_backend_svc,    "<action>",            "internal")
+Rel(be_backend_svc,        be_backend_repo,   "reads / writes",      "internal")
+Rel(be_backend_svc,        be_backend_worker, "enqueues / triggers", "internal")
+
+Rel(be_backend_repo,       store_parquet_01,    "reads / writes",      "file I/O (owned)")
+Rel(be_backend_repo,       store_db_01,         "reads / writes",      "SQL")
+
+Rel(be_backend_svc,        ext_backend_downstream, "<action>",         "Arrow Flight")
+
+legend bottom
+  template_view | TARGET | r1
+  Purpose: replace question.
+  Edges: replace edge meaning.
+  Limits: replace important unknowns.
+endlegend
+@enduml

@@ -1,0 +1,6 @@
+interface:
+  display_name: "Database Schemas"
+  short_description: "Write safe SQL and Cypher schemas and queries"
+
+policy:
+  allow_implicit_invocation: true

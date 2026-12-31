@@ -1,0 +1,6 @@
+interface:
+  display_name: "System Maintainer"
+  short_description: "Maintain current and target system architecture maps"
+
+policy:
+  allow_implicit_invocation: true

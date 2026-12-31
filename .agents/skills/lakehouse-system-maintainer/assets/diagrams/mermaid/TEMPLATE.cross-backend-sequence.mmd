@@ -1,0 +1,64 @@
+sequenceDiagram
+%% ---
+%% tags: []
+%% ---
+%% # View record: replace before publication
+%% - View ID / revision: template_view / 1.
+%% - State / scope: target; replace scope.
+%% - Purpose: replace question.
+%% - Authority / baseline: link accepted decisions or inspected code evidence.
+%% - Parent / children / related / counterpart: link relevant view sources, or none.
+%% - Elements: link registry; reserve/reuse entity IDs.
+%% - Evidence / limitations: supported claims, decision links and explicit gaps.
+%% - Validation: link shared results; distinguish historical from current checks.
+%% - Target departures / consumers / reconciliation: record disposition or none.
+%% - Change history: revision/date, rationale, evidence and consumer impact.
+%% ============================================================
+%% Template: Cross-Backend Sequence
+%% Scope: System interaction across backend boundaries
+%% Tool: Mermaid
+%% Orientation: Time top to bottom; participants left to right
+%% Contract: ../../../references/diagram-contract.md
+%% Layout when needed: ../diagram-authoring-reference.md#mermaid
+%% ============================================================
+%% USAGE
+%%   Replace participants and messages with the actual cross-backend handoffs.
+%%   System source owns its commented record; feature source links its owner document.
+%%   Replace participant aliases with registry IDs; display IDs in labels or a legend.
+%% ============================================================
+
+autonumber
+participant actor_user as actor_user: Upstream caller
+participant be_backend_a_api as be_backend_a_api: Backend A API
+participant be_backend_a_svc as be_backend_a_svc: Backend A service
+participant be_backend_b_api as be_backend_b_api: Backend B API
+participant be_backend_b_svc as be_backend_b_svc: Backend B service
+participant store_backend_b as store_backend_b: Backend B store or queue
+    Note over actor_user: template_view | TARGET | r1
+    Note over actor_user: Purpose: replace question
+    Note over actor_user: Edges: calls and returns
+    Note over actor_user: Limits: replace unknowns
+actor_user->>be_backend_a_api: send request
+activate be_backend_a_api
+be_backend_a_api->>be_backend_a_svc: validate and dispatch
+activate be_backend_a_svc
+be_backend_a_svc->>be_backend_b_api: call downstream backend
+activate be_backend_b_api
+be_backend_b_api->>be_backend_b_svc: run downstream work
+activate be_backend_b_svc
+be_backend_b_svc->>store_backend_b: read or write owned state
+store_backend_b-->>be_backend_b_svc: state or result
+be_backend_b_svc-->>be_backend_b_api: downstream result
+deactivate be_backend_b_svc
+be_backend_b_api-->>be_backend_a_svc: downstream response
+deactivate be_backend_b_api
+alt async follow-up required
+    be_backend_a_svc->>store_backend_b: enqueue follow-up work
+    store_backend_b-->>be_backend_a_svc: queued
+else no async follow-up
+    Note over be_backend_a_svc: continue primary flow
+end
+be_backend_a_svc-->>be_backend_a_api: final status and payload
+deactivate be_backend_a_svc
+be_backend_a_api-->>actor_user: response
+deactivate be_backend_a_api
